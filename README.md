@@ -228,4 +228,4 @@ source libraries, installed separately:
 | [Uvicorn](https://github.com/encode/uvicorn) | BSD-3-Clause | running the server |
 | [python-multipart](https://github.com/Kludex/python-multipart) | Apache-2.0 | loading old copies of runs |
 
-Copyright (C) 2026 PiRoam contributors.
+Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors.

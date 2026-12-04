@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# PiRoam, Copyright (C) 2026 PiRoam contributors. See LICENSE.
+# PiRoam, Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors. See LICENSE.
 """Synthetic source so the dashboard runs with no phone attached.
 
 Emits a believable walk shaped like the iOS 27 wifid data: a 5 s-style link

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# PiRoam, Copyright (C) 2026 PiRoam contributors. See LICENSE.
+# PiRoam, Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors. See LICENSE.
 """Add Apps > PiRoam (Status / Start / Stop) to the WLAN Pi front panel.
 
 Usage: patch_fpms.py <path to fpms/fpms.py>

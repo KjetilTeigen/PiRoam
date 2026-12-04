@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# PiRoam, Copyright (C) 2026 PiRoam contributors. See LICENSE.
+# PiRoam, Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors. See LICENSE.
 """Unit tests for the Wi-Fi parsers, using real log line shapes.
 
 Run: python -m pytest -q   (or: python tests/test_parsers.py)

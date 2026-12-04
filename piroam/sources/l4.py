@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# PiRoam, Copyright (C) 2026 PiRoam contributors. See LICENSE.
+# PiRoam, Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors. See LICENSE.
 """Active L4 capacity / latency probe, run from the WLAN Pi (or Mac).
 
 Downloads a URL and reports throughput, time-to-first-byte and a simple RTT so

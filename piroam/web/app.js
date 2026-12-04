@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// PiRoam, Copyright (C) 2026 PiRoam contributors. See LICENSE.
+// PiRoam, Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors. See LICENSE.
 // PiRoam live dashboard: Grafana-style charts, roam timeline, runs. No external libraries.
 const $ = (id) => document.getElementById(id);
 const getColor = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#fff";

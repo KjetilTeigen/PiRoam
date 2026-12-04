@@ -6,6 +6,7 @@ Run:
     piroam --demo                      # synthetic data, no hardware
     piroam --wifi ios                  # connected iPhone roam log (full log)
     piroam --wifi ios --raw            # also save the whole device log
+    piroam --wifi ios --no-phone-clock # never set the clock from the iPhone
     piroam --wifi ios --l4 http://host/500MB.bin
 
 Open http://localhost:8080  (or the WLAN Pi at http://<pi address>:8080).
@@ -13,7 +14,9 @@ Open http://localhost:8080  (or the WLAN Pi at http://<pi address>:8080).
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
+import logging
 import re
 from pathlib import Path
 from typing import Optional
@@ -116,6 +119,32 @@ def build_app(args) -> FastAPI:
     collector = Collector(hub, runs_dir=args.runs_dir, raw=args.raw)
     runs_dir = Path(args.runs_dir)
     index = RunIndex()
+    tasks: list = []
+
+    def _clock_changed(res: dict) -> None:
+        """The host clock moved: move the run with it, and open dashboards
+        reload (their data is on the old time)."""
+        if res.get("changed"):
+            collector.shift_time(res["delta_s"])
+            hub.broadcast({"ts": now(), "t_rel": None, "src": "clock", "kind": "clock", "data": res})
+
+    async def _phone_clock_loop():
+        """Set the clock from the plugged-in iPhone over USB: every 10 s until a
+        phone answers, then every 10 min (a re-plugged phone is read again)."""
+        from . import clock
+        log = logging.getLogger("piroam")
+        seen = None
+        while True:
+            ts = await clock.iphone_time()
+            if ts is not None:
+                res = await asyncio.to_thread(clock.sync, ts, "iPhone")
+                _clock_changed(res)
+                if not seen:
+                    log.info("iPhone clock read over USB: our clock was %.1f s off (%s)",
+                             abs(res.get("delta_s") or 0),
+                             "set" if res.get("changed") else "NTP keeps it" if res.get("how") == "ntp" else "kept")
+            seen = ts is not None
+            await asyncio.sleep(600 if seen else 10)
 
     async def _start_sources():
         collector.start_run(args.name)
@@ -126,6 +155,8 @@ def build_app(args) -> FastAPI:
         if args.wifi:
             from .sources.ios_wifi import wifi_events
             collector.add_source(wifi_events(reader=args.wifi, raw=collector.write_raw))
+            if args.wifi in ("auto", "ios") and getattr(args, "phone_clock", True):
+                tasks.append(asyncio.create_task(_phone_clock_loop()))
         if args.l4:
             from .sources.l4 import l4_samples
             collector.add_source(l4_samples(args.l4, interval=args.interval))
@@ -136,6 +167,8 @@ def build_app(args) -> FastAPI:
 
     @app.on_event("shutdown")
     async def _shutdown():
+        for t in tasks:
+            t.cancel()
         await collector.stop()
 
     # --- pages ---
@@ -216,16 +249,12 @@ def build_app(args) -> FastAPI:
         collector.stop_run()
         return {"ok": True}
 
-    # --- clock: the browser's time puts a Pi without a battery clock right ---
+    # --- clock: the browser's time (or the iPhone's, see _phone_clock_loop) puts a Pi right ---
     @app.post("/api/clock")
     async def clock_sync(ts: float):
-        import asyncio
         from . import clock
-        res = await asyncio.to_thread(clock.sync, ts)
-        if res.get("changed"):
-            collector.shift_time(res["delta_s"])
-            # open dashboards reload: their data is on the old time
-            hub.broadcast({"ts": now(), "t_rel": None, "src": "clock", "kind": "clock", "data": res})
+        res = await asyncio.to_thread(clock.sync, ts, "browser")
+        _clock_changed(res)
         res["time"] = now()
         res["run"] = collector.run_name
         return res
@@ -273,6 +302,8 @@ def main() -> None:
                    help="ios = connected iPhone (default); local = this Mac's own Wi-Fi")
     p.add_argument("--l4", help="URL to download for the active capacity test")
     p.add_argument("--raw", action="store_true", help="also save the full device log")
+    p.add_argument("--no-phone-clock", dest="phone_clock", action="store_false",
+                   help="never set the clock from the plugged-in iPhone")
     p.add_argument("--interval", type=float, default=1.0)
     p.add_argument("--name", default=None, help="run name")
     p.add_argument("--runs-dir", default="runs")
@@ -280,7 +311,6 @@ def main() -> None:
     p.add_argument("--port", type=int, default=8080)
     args = p.parse_args()
 
-    import logging
     logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
     import uvicorn
     from .sources import ios_wifi

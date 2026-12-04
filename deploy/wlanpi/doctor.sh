@@ -84,7 +84,7 @@ else
     sync; ok "clock helper installed"
   fi
 fi
-journalctl -t piroam -n 1 --no-pager -o cat 2>/dev/null | grep "clock set" | sed 's/^/  info  last: /'
+journalctl -t piroam -n 1 --no-pager -o cat 2>/dev/null | grep -E "clock set|iPhone clock read" | sed 's/^/  info  last: /'
 
 echo "== iPhone"
 if lsusb 2>/dev/null | grep -qi "apple"; then ok "iPhone on USB: $(lsusb | grep -i apple | head -1 | cut -d' ' -f7-)"; else bad "no iPhone on USB (plug it in, tap Trust)"; fi

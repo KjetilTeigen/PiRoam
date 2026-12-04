@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
-# Set the WLAN Pi's clock from the browser's time (the Pi has no battery clock).
+# Set the WLAN Pi's clock from the iPhone's or the browser's time (the Pi has no battery clock).
 # Called by PiRoam as: sudo -n /usr/local/sbin/piroam-settime <unix seconds>
 # Only a plain number in a sane range is accepted; nothing else can be run.
 set -e
@@ -9,4 +9,4 @@ case "$1" in ''|*[!0-9]*) echo "usage: piroam-settime <unix seconds>" >&2; exit 
 date -u -s "@$1" >/dev/null
 # keep it for the next boot without internet
 command -v fake-hwclock >/dev/null 2>&1 && fake-hwclock save >/dev/null 2>&1 || true
-logger -t piroam "clock set from the browser: $(date -u)"
+logger -t piroam "clock set by PiRoam: $(date -u)"

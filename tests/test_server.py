@@ -101,4 +101,118 @@ def test_clock_from_browser_shifts_run():
         finally:
             models.CLOCK_OFFSET = 0.0
             clock.HELPER = old_helper
-            clock.state.update(how=None, delta_s=None, at=None)
+            clock.state.update(how=None, delta_s=None, at=None, source=None)
+
+
+def _fake_pmd(monkeypatch, phone_ts, asynchronous):
+    """A stand-in pymobiledevice3 whose phone clock reads phone_ts()."""
+    import types
+
+    class Lockdown:
+        closed = False
+
+        def get_value(self, key):
+            assert key == "TimeIntervalSince1970"
+            v = phone_ts()
+            if asynchronous:
+                async def a():
+                    return v
+                return a()
+            return v
+
+        def close(self):
+            Lockdown.closed = True
+
+    def create_using_usbmux(autopair=True):
+        assert autopair is False                     # never pops a Trust dialog by itself
+        if asynchronous:
+            async def a():
+                return Lockdown()
+            return a()
+        return Lockdown()
+
+    pkg = types.ModuleType("pymobiledevice3")
+    mod = types.ModuleType("pymobiledevice3.lockdown")
+    mod.create_using_usbmux = create_using_usbmux
+    monkeypatch.setitem(sys.modules, "pymobiledevice3", pkg)
+    monkeypatch.setitem(sys.modules, "pymobiledevice3.lockdown", mod)
+    return Lockdown
+
+
+def test_iphone_time_sync_and_async_api(monkeypatch):
+    import asyncio
+    from piroam import clock
+    for asynchronous in (False, True):
+        ld = _fake_pmd(monkeypatch, lambda: _t.time() + 3600, asynchronous)
+        got = asyncio.run(clock.iphone_time())
+        assert got is not None and abs(got - (_t.time() + 3600)) < 0.5
+        assert ld.closed
+
+
+def test_iphone_time_no_phone(monkeypatch):
+    import asyncio
+    from piroam import clock
+
+    def boom(autopair=True):
+        raise ConnectionError("no device")
+    _fake_pmd(monkeypatch, _t.time, False)
+    sys.modules["pymobiledevice3.lockdown"].create_using_usbmux = boom
+    assert asyncio.run(clock.iphone_time()) is None
+
+
+def test_clock_from_iphone_over_usb(monkeypatch):
+    """A Pi that booted a day behind, with the iPhone plugged in: the clock and
+    the run are put right without any browser."""
+    from fastapi.testclient import TestClient
+    from piroam import clock, models
+    from piroam.sources import ios_wifi
+
+    async def no_wifi(**kw):
+        return
+        yield
+    monkeypatch.setattr(ios_wifi, "wifi_events", no_wifi)
+    monkeypatch.setattr(clock, "_ntp_synced", lambda: False)
+    _fake_pmd(monkeypatch, _t.time, False)
+    with tempfile.TemporaryDirectory() as d:
+        monkeypatch.setattr(clock, "HELPER", str(Path(d, "no-helper")))   # never touch the real clock
+        models.CLOCK_OFFSET = -86400.0
+        try:
+            args = _args(d, name=None)
+            args.wifi = "ios"
+            with TestClient(build_app(args)) as c:
+                for _ in range(50):
+                    if (c.get("/api/status").json().get("clock") or {}).get("source") == "iPhone":
+                        break
+                    _t.sleep(0.05)
+                s = c.get("/api/status").json()
+                assert s["clock"]["source"] == "iPhone" and s["clock"]["how"] == "offset"
+                assert abs(s["time"] - _t.time()) < 2
+                runs = list(Path(d).glob("run_*.jsonl"))
+                assert len(runs) == 1 and runs[0].stem == s["run"]
+                assert abs(json.loads(runs[0].read_text().splitlines()[0])["meta"]["t0"] - _t.time()) < 10
+        finally:
+            models.CLOCK_OFFSET = 0.0
+            clock.state.update(how=None, delta_s=None, at=None, source=None)
+
+
+def test_no_phone_clock_flag(monkeypatch):
+    from fastapi.testclient import TestClient
+    from piroam import clock
+    from piroam.sources import ios_wifi
+
+    async def no_wifi(**kw):
+        return
+        yield
+    called = []
+
+    async def spy():
+        called.append(1)
+    monkeypatch.setattr(ios_wifi, "wifi_events", no_wifi)
+    monkeypatch.setattr(clock, "iphone_time", spy)
+    with tempfile.TemporaryDirectory() as d:
+        args = _args(d)
+        args.wifi, args.phone_clock = "ios", False
+        with TestClient(build_app(args)) as c:
+            c.get("/api/status")
+            _t.sleep(0.1)
+    assert not called

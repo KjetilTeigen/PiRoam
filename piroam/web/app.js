@@ -788,8 +788,13 @@ function handle(env, fromReplay) {
   if (replaying && !fromReplay) return;
   if (env.ts && env.ts > lastTs) lastTs = env.ts;
   if (env.src === "wifi" && env.kind !== "roam_app") onWifi(env);
-  // the server's clock was set from a browser: all times moved, start over on the new ones
-  else if (env.src === "clock" && !fromReplay && !replaying && !$("explore").classList.contains("on")) location.reload();
+  // the server's clock was set (from the iPhone or a browser): all times moved, start over on the new ones
+  else if (env.src === "clock" && !fromReplay && !replaying && !$("explore").classList.contains("on")) {
+    const d = env.data || {};
+    if (d.source === "iPhone" && d.delta_s != null)
+      sessionStorage.setItem("pr.clockmsg", `Pi clock set from the iPhone over USB (it was ${dur(Math.abs(d.delta_s))} ${d.delta_s > 0 ? "behind" : "ahead"})`);
+    location.reload();
+  }
 }
 
 function resetView() {

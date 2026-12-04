@@ -62,7 +62,7 @@ It installs:
 
 - a Python environment;
 - a `piroam` systemd service, started from the front panel and not at boot;
-- the clock helper (see [Clock](#clock));
+- the clock helper, so the iPhone or your browser can set the Pi's time (see [Clock](#clock));
 - **Apps > PiRoam** on the front panel, with Status, Start and Stop.
 
 **Status** shows:
@@ -97,7 +97,8 @@ python3.12 -m venv .venv && .venv/bin/pip install -e ".[ios]"
 
 Then open http://localhost:8080. On Linux, `usbmuxd` must be installed
 (`sudo apt install usbmuxd`). `--raw` also saves the whole device log next to
-the run. `--l4 <url>` adds a repeating download test.
+the run. `--l4 <url>` adds a repeating download test. `--no-phone-clock` stops
+PiRoam from setting the clock from the iPhone (see [Clock](#clock)).
 
 ## Dashboard
 
@@ -160,9 +161,18 @@ the run. `--l4 <url>` adds a repeating download test.
 A Raspberry Pi has no battery clock. Without internet it boots with the time it
 saved at shutdown, often hours off.
 
-- **Automatic fix:** when you open the dashboard, it compares the Pi's time with
+PiRoam fixes it from two clocks that are right:
+
+- **The iPhone, over USB:** as soon as a trusted iPhone is plugged in, PiRoam
+  reads the phone's clock over the cable, to within a few milliseconds. If the
+  Pi is more than 2 s off, PiRoam sets it. It checks again every 10 minutes, and
+  every 10 s while no phone answers. `--no-phone-clock` turns this off.
+- **The browser:** when you open the dashboard, it compares the Pi's time with
   the time of your phone or laptop. If they differ by more than 2 s, it sends its
   own time.
+
+How it is set:
+
 - **Setting the Pi's clock:** the installer adds a small root helper,
   `/usr/local/sbin/piroam-settime`. The helper accepts only a number, and a
   sudoers rule lets the service run only that helper.

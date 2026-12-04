@@ -27,7 +27,8 @@ sync
 systemctl daemon-reload
 echo "Service installed: systemctl start piroam"
 
-# 3. Clock from the browser: the Pi has no battery clock, the dashboard sends its time.
+# 3. Clock: the Pi has no battery clock; PiRoam reads the iPhone's time over USB,
+# and the dashboard sends the browser's time.
 # A root helper that only accepts a number, and a sudoers rule for just that helper.
 install -m 755 "$HERE/piroam-settime" /usr/local/sbin/piroam-settime
 if visudo -cf "$HERE/sudoers-piroam" >/dev/null; then

@@ -1,0 +1,214 @@
+# PiRoam
+
+**Watch an iPhone roam, live, from a WLAN Pi.**
+
+Plug an iPhone into a WLAN Pi (or a Mac). PiRoam reads the phone's own Wi-Fi
+log over the USB cable and shows it in a browser:
+
+- Grafana-style charts of RSSI, SNR, noise, channel busy, retries, beacon loss,
+  PHY rates and latency;
+- a roam timeline showing which AP, band and channel the phone was on and for how long;
+- every roam, with its reason, timing and candidates.
+
+Every recording is saved, so you can replay it, explore it and download it later.
+
+There is no app to install on the phone, no cloud and no account. All the source
+code is in this repository. PiRoam is free software under the
+[GNU AGPL-3.0](LICENSE): read [Free forever](#free-forever) below.
+
+> PiRoam is an independent project. It is not made, endorsed or supported by
+> the WLAN Pi project or by Apple. "WLAN Pi" and "iPhone" are used here only to
+> say what PiRoam runs on and works with.
+
+## How it works
+
+iOS gives apps no Wi-Fi RSSI and no roam events. The phone's unified log has
+them, though, and a computer the phone trusts can read that log over USB.
+PiRoam reads it with [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)
+and parses the Wi-Fi lines. No diagnostic profile is needed. Confirmed on
+iOS 27.3.
+
+| kind | every | fields |
+|---|---|---|
+| `stats` | 5 s | SSID, moving/stationary, channel, width, band, RSSI + per antenna, noise, SNR, CCA (self / other / interference), beacon loss %, Tx PER, Tx/Rx retry %, Tx/Rx/fallback PHY rate |
+| `rssi` | on change | RSSI, per-antenna RSSI, noise, SNR, channel/width/band |
+| `lqm`, `lqa` | 5 s | link quality, Apple link scores, p50 / p95 latency |
+| `roam_done` | per roam | from/to BSSID, channel and RSSI, reason, roam time in ms, target SNR/CCA, trigger threshold, candidates (RSSI, score, AP load) |
+| `roam_start`, `roam_trigger`, `roam_target`, `roam_eval`, `roam_counters` | | roam decision, threshold, each candidate, edge of cell, scans, aborts, packets lost |
+| `join` | per join | SSID, error, assoc / auth / link-up / IPv4 time in ms |
+| `assoc`, `link_state` | on change | BSSID, security, PHY, channel; link up, deauth, link down |
+| `ap_env`, `rrm`, `tx_ac` | | AP environment, 802.11k neighbour reports, per-AC Tx counters |
+
+Each run is one JSON Lines file (`runs/<name>.jsonl`): one record per line, with
+its timestamp. It is easy to read in any language.
+
+## Install on a WLAN Pi
+
+1. Copy this repository to the Pi as `/home/wlanpi/piroam`:
+
+   ```bash
+   git clone https://github.com/KjetilTeigen/piroam.git /home/wlanpi/piroam
+   ```
+
+   You can also copy it from a computer with `rsync` or `scp`.
+
+2. Run the installer on the Pi (it needs internet the first time, for the Python packages):
+
+   ```bash
+   cd ~/piroam && sudo sh deploy/wlanpi/install-wlanpi.sh
+   ```
+
+It installs:
+
+- a Python environment;
+- a `piroam` systemd service, started from the front panel and not at boot;
+- the clock helper (see [Clock](#clock));
+- **Apps > PiRoam** on the front panel, with Status, Start and Stop.
+
+**Status** shows:
+
+- whether the service is running;
+- whether the iPhone is plugged in;
+- whether its Wi-Fi log is coming in;
+- RSSI, channel and roam count;
+- the dashboard addresses.
+
+A `wlanpi-fpms` update replaces the menu file: run the installer again after one.
+Something wrong? `sudo sh deploy/wlanpi/doctor.sh` checks every part, and
+`--fix` repairs it.
+
+### Use it
+
+1. Plug the iPhone into a USB port on the Pi. Unlock the phone and tap **Trust**.
+2. On the front panel, choose **Apps > PiRoam > Start**.
+3. Open the dashboard in any browser, using an address shown under **Status**:
+   - over Ethernet or Wi-Fi: `http://<pi address>:8080`;
+   - from a laptop on the USB OTG cable: `http://198.18.42.1:8080`;
+   - from your phone over Bluetooth pairing (PAN): `http://198.18.43.1:8080`.
+4. Walk. When you are done, choose **Stop** on the front panel. The run is saved.
+
+## Run it on a Mac or Linux PC
+
+```bash
+python3.12 -m venv .venv && .venv/bin/pip install -e ".[ios]"
+.venv/bin/piroam --wifi ios          # the plugged-in iPhone
+.venv/bin/piroam --demo              # made-up data, no phone needed
+```
+
+Then open http://localhost:8080. On Linux, `usbmuxd` must be installed
+(`sudo apt install usbmuxd`). `--raw` also saves the whole device log next to
+the run. `--l4 <url>` adds a repeating download test.
+
+## Dashboard
+
+**Live** has tiles with the current values, a row of charts and the roam timeline.
+
+- **Window:** 1 min, 5 min, 15 min, 1 h or the whole run. Live views keep
+  scrolling.
+- **Zoom:**
+  - Drag across any chart or the timeline to zoom into that stretch. All charts
+    and the timeline follow.
+  - On a phone, pinch to zoom.
+  - On a laptop, pinch the trackpad or hold Ctrl and scroll.
+  - Scroll sideways to pan.
+  - **Back** steps out one zoom at a time, **-** zooms out, and **Reset zoom**
+    returns to the live window.
+  - When you zoom in far enough, every sample shows as a dot. Large ranges keep
+    every spike: each pixel column shows its lowest and highest value.
+- **Charts:**
+  - Click a tile to show or hide that metric.
+  - Click a legend chip to hide a line.
+  - **+ metric** adds any of about 20 metrics, and **+ chart** adds a panel.
+  - A chart takes two units, so CCA can sit next to the PHY rate.
+  - The layout is saved in the browser.
+- **Crosshair:** hovering shows one crosshair across every chart and the
+  timeline, with each value at that moment and the AP the phone was on.
+  Double-click a chart for full screen.
+- **Roam timeline:**
+  - Four lanes: AP, band and channel, RSSI (green strong, red weak), and events
+    (roams, joins, link drops).
+  - Zoom in and the bars show the time on each AP and the average RSSI.
+  - Hover for details.
+  - Below it: time per AP, visits, average RSSI and roam times.
+
+**Explore** loads a saved run and filters it:
+
+- **Filters:**
+  - Time: drag on the overview.
+  - Band and AP.
+  - Conditions on any metric, such as RSSI < -70, CCA > 50 or Tx retry > 20.
+  - Quick presets: weak signal, busy channel, interference, retries, beacon
+    loss, slow, low PHY, and around roams.
+- **Results:** a summary, a distribution, a scatter of one metric against
+  another, a per-AP table and the list of roams.
+- **CSV** exports the selected samples.
+
+**Runs** lists every saved recording with its start time, length, roam count and size.
+
+- **Replay** plays a run back in the Live charts and timeline, where you can zoom
+  through it.
+- **Explore** opens it in the Explore tab.
+- **Save** downloads a copy to the device you are on.
+- **Load old copy** puts a saved file back on the Pi, so you can replay or
+  explore it again.
+- **Start new run** closes the current file and starts a new one, with an
+  optional name. **Stop recording** stops saving, and the dashboard stays live.
+- **Delete** removes a run from the Pi, after you confirm.
+
+## Clock
+
+A Raspberry Pi has no battery clock. Without internet it boots with the time it
+saved at shutdown, often hours off.
+
+- **Automatic fix:** when you open the dashboard, it compares the Pi's time with
+  the time of your phone or laptop. If they differ by more than 2 s, it sends its
+  own time.
+- **Setting the Pi's clock:** the installer adds a small root helper,
+  `/usr/local/sbin/piroam-settime`. The helper accepts only a number, and a
+  sudoers rule lets the service run only that helper.
+- **Without the helper:** PiRoam corrects only its own timestamps.
+- **The current recording:** the run is moved to the right time and renamed to
+  its real start time.
+- **A Pi with internet (NTP):** PiRoam leaves its clock alone.
+
+## Development
+
+```bash
+.venv/bin/pip install -e ".[ios,dev]" && .venv/bin/python -m pytest
+```
+
+- The server is FastAPI: [piroam/server.py](piroam/server.py).
+- The log parser is in [piroam/sources/ios_wifi.py](piroam/sources/ios_wifi.py).
+- The dashboard is plain HTML, CSS and JavaScript with no libraries, in
+  [piroam/web](piroam/web).
+- The WLAN Pi front panel parts are in [deploy/wlanpi](deploy/wlanpi).
+
+## Free forever
+
+PiRoam was written to be free for everyone who works with Wi-Fi, and to stay free.
+
+It is licensed under the **GNU Affero General Public License v3.0** (see
+[LICENSE](LICENSE)). In plain words:
+
+- You may use, study, copy, change and share PiRoam, at home or at work.
+- If you share PiRoam or anything built from it, you must share its complete
+  source code under the same license.
+- The same applies if you let other people use it over a network, for example
+  as a hosted service.
+- You may not take PiRoam, close it up and sell it, put it in a closed product,
+  or rent it out as a service while keeping your changes to yourself. Doing so
+  breaks the license.
+
+This is a plain-language summary. The license text in [LICENSE](LICENSE) is
+what counts.
+
+**A word to anyone thinking of making money from this:** don't. PiRoam is open
+source and nobody should profit from locking it up.
+
+- If someone breaks the license, we will enforce it.
+- Anything built on PiRoam has to be published under AGPL-3.0 too. We will copy
+  any such work and release it here, free, for everyone.
+
+Fixes and improvements are welcome as pull requests.
+
+Copyright (C) 2026 PiRoam contributors.

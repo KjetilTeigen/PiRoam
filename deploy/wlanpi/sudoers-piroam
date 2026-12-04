@@ -1,0 +1,2 @@
+# PiRoam: the service (user wlanpi) may set the clock from the iPhone
+wlanpi ALL=(root) NOPASSWD: /usr/local/sbin/piroam-settime

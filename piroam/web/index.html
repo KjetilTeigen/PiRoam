@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only. PiRoam is free software: source at the project repository, see LICENSE. -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="PiRoam" />
+<meta name="theme-color" content="#0d1117" />
+<link rel="apple-touch-icon" href="/static/icon-180.png" />
+<link rel="manifest" href="/static/manifest.json" />
+<title>PiRoam</title>
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<header>
+  <div class="brand"><span id="dot" class="dot"></span> PiRoam <span class="ver">v1.0</span></div>
+  <nav class="tabs">
+    <button class="tab on" data-tab="live">Live</button>
+    <button class="tab" data-tab="explore">Explore</button>
+    <button class="tab" data-tab="runs">Runs</button>
+  </nav>
+  <div class="run"><span id="conn" class="pill">connecting</span></div>
+</header>
+
+<main>
+<section id="live" class="view on">
+  <div class="tiles">
+    <div class="tile wide"><label>Network</label><b id="t-ssid">-</b><span id="t-wband"></span><small id="t-bssid">-</small><small id="t-sec"></small></div>
+    <div class="tile" data-m="rssi" title="Click to show / hide in the charts"><label>RSSI</label><b id="t-rssi">-</b><span id="t-chains">dBm</span><small id="t-motion"></small></div>
+    <div class="tile" data-m="snr" title="Click to show / hide in the charts"><label>SNR</label><b id="t-snr">-</b><span>dB</span><small id="t-noise"></small></div>
+    <div class="tile" data-m="cca" title="Click to show / hide in the charts"><label>Channel busy (CCA)</label><b id="t-cca">-</b><span>%</span><small id="t-cca-sio"></small></div>
+    <div class="tile" data-m="bcn" title="Click to show / hide in the charts"><label>Beacon loss</label><b id="t-bcn">-</b><span>%</span><small id="t-retry"></small></div>
+    <div class="tile" data-m="tx" title="Click to show / hide in the charts"><label>PHY rate tx / rx</label><b id="t-rate">-</b><span>Mbps</span></div>
+    <div class="tile" data-m="p95" title="Click to show / hide in the charts"><label>Latency p95</label><b id="t-lat">-</b><span>ms</span><small id="t-lqa"></small></div>
+    <div class="tile"><label>Roams</label><b id="t-roams">0</b><small id="t-lastroam"></small><small id="t-edge"></small></div>
+  </div>
+  <div class="winbar"><span>Window</span>
+    <button class="win" data-s="60">1 min</button>
+    <button class="win on" data-s="300">5 min</button>
+    <button class="win" data-s="900">15 min</button>
+    <button class="win" data-s="3600">1 h</button>
+    <button class="win" data-s="0">All</button>
+    <span id="zoombar" class="zoombar" hidden><span id="zoom-txt" class="pill"></span><button id="btn-zback" class="win act" title="Previous zoom">&#x2190; Back</button><button id="btn-zout" class="win act" title="Zoom out (or pinch)">&minus;</button><button id="btn-zreset" class="win act" title="Back to the live window">Reset zoom</button></span>
+    <button id="btn-live" class="win act" hidden title="Stop the replay, back to the live data">Back to live</button>
+    <span class="grow"></span>
+    <button id="btn-addchart" class="win act" title="Add an empty chart">+ chart</button>
+    <button id="btn-resetcharts" class="win act" title="Back to the default charts">Reset charts</button>
+  </div>
+  <p class="zhint">Drag across a chart or the timeline to zoom in, pinch or Ctrl + scroll to zoom, scroll sideways to pan. Double-click for full screen.</p>
+  <div class="charts" id="charts"></div>
+  <div class="tl"><figure><figcaption>Roam timeline: <i>AP</i> / <i>band, channel</i> / <i style="color:var(--ok)">&#9650; roam</i> <i style="color:var(--alt)">&#9632; join</i> <i style="color:var(--bad)">&#10005; link down</i></figcaption>
+    <div class="tl-wrap"><canvas id="c-tl" height="168"></canvas><div id="tl-tip" class="tl-tip" hidden></div></div>
+    <div id="tl-summary" class="tl-summary"></div></figure></div>
+  <div class="log"><h3>Roams, joins, link events</h3><ul id="events"></ul></div>
+</section>
+
+<section id="explore" class="view">
+  <div class="map-bar">
+    <select id="x-run" class="btn" title="run to explore"></select>
+    <button id="x-load" class="btn">Load</button>
+    <span id="x-info" class="pill">no run</span>
+    <span class="grow"></span>
+    <button id="x-reset" class="btn">Clear filters</button>
+    <button id="x-csv" class="btn" title="the selected samples as a spreadsheet">CSV</button>
+  </div>
+  <div class="xf">
+    <div class="xr"><label>Time</label><span id="x-time"></span></div>
+    <div class="xr"><label>Band</label><div id="x-bands" class="xchips"></div></div>
+    <div class="xr"><label>AP</label><div id="x-aps" class="xchips"></div></div>
+    <div class="xr"><label>Where</label><div id="x-conds" class="xchips"></div><button id="x-addcond" class="win act">+ condition</button></div>
+    <div class="xr"><label>Quick</label><div id="x-presets" class="xchips"></div></div>
+  </div>
+  <div class="tiles" id="x-sum"></div>
+  <div class="xg">
+    <figure class="xwide"><figcaption>Overview <select id="x-ovm" class="xsel"></select> <small>drag to pick a time range, double-tap for the whole run; green lines are roams</small></figcaption><canvas id="x-ov" height="150"></canvas></figure>
+    <figure><figcaption>Distribution of <select id="x-hm" class="xsel"></select> <small>grey: whole run, colour: selection (each to its own peak)</small></figcaption><canvas id="x-hist" height="200"></canvas></figure>
+    <figure><figcaption><select id="x-sx" class="xsel"></select> vs <select id="x-sy" class="xsel"></select> <small>colour = AP</small></figcaption><canvas id="x-sc" height="240"></canvas></figure>
+    <figure class="xwide"><figcaption>Per AP <small>click a row to filter, a header to sort</small></figcaption><div class="xt"><table id="x-aptab"></table></div></figure>
+    <figure class="xwide"><figcaption>Roams <small>click a row to zoom to it</small></figcaption><div class="xt"><table id="x-roamtab"></table></div></figure>
+  </div>
+</section>
+<section id="runs" class="view">
+  <div class="map-bar">
+    <span id="rec" class="pill">-</span>
+    <input id="run-name" class="btn" placeholder="name for a new run (optional)" maxlength="80">
+    <button id="btn-newrun" class="btn" title="Close the current run and start recording a new one">Start new run</button>
+    <button id="btn-stoprun" class="btn" title="Stop saving; the dashboard stays live">Stop recording</button>
+    <span class="grow"></span>
+    <label class="btn" title="Load a run saved earlier (.jsonl)">Load old copy<input id="run-file" type="file" accept=".jsonl,.json,.ndjson,application/x-ndjson" hidden></label>
+    <button id="btn-runs" class="btn" title="Refresh the list">&#x21bb;</button>
+  </div>
+  <div class="xt"><table id="runtab"></table></div>
+  <p class="hint">Every recording is saved on the Pi as one file per run. <b>Replay</b> plays it back in the Live charts and timeline, <b>Explore</b> opens it with filters, <b>Save</b> downloads a copy to this device, and <b>Load old copy</b> puts a saved file back on the Pi.</p>
+</section>
+</main>
+
+<script src="/static/app.js"></script>
+<script src="/static/explore.js"></script>
+</body>
+</html>

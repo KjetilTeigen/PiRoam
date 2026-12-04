@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# PiRoam, Copyright (C) 2026 PiRoam contributors. See LICENSE.
+"""Server: runs (list, upload, download, delete), live status, clock."""
+import json
+import sys
+import tempfile
+import time as _t
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from piroam.server import build_app, live_status, safe_name  # noqa: E402
+
+
+def _args(d, name="t"):
+    return SimpleNamespace(runs_dir=d, raw=False, demo=False, wifi=None,
+                           l4=None, interval=1.0, name=name)
+
+
+def test_safe_name():
+    assert safe_name("../../etc/passwd") == "passwd"
+    assert safe_name("my run (2).jsonl") == "my_run_2"
+    assert safe_name("...") == "run"
+
+
+def test_live_status_summary():
+    from piroam.models import now
+    t = now()
+    recent = [
+        {"ts": t - 9, "src": "wifi", "kind": "assoc", "data": {"bssid": "aa:aa:aa:aa:aa:01", "ssid": "Net"}},
+        {"ts": t - 6, "src": "wifi", "kind": "roam_done",
+         "data": {"bssid": "aa:aa:aa:aa:aa:02", "ssid": "Net",
+                  "extra": {"from_bssid": "aa:aa:aa:aa:aa:01", "roam_ms": 120, "reason_text": "Low RSSI"}}},
+        {"ts": t - 5, "src": "wifi", "kind": "lqa", "data": {"extra": {"p95_lat": 40}}},
+        {"ts": t - 2, "src": "wifi", "kind": "stats",
+         "data": {"ssid": "Net", "rssi": -61, "snr": 30, "cca": 12, "channel": 36, "band": "5",
+                  "extra": {"noise": -91, "tx_retry_ratio": 3.5}}},
+    ]
+    s = live_status(recent, "run_x", "ios")
+    assert s["link"]["rssi"] == -61 and s["link"]["noise"] == -91 and s["link"]["tx_retry"] == 3.5
+    assert s["ap"]["bssid"] == "aa:aa:aa:aa:aa:02"
+    assert s["roams"] == 1 and s["last_roam"]["ms"] == 120 and s["last_roam"]["reason"] == "Low RSSI"
+    assert s["p95_lat"] == 40
+    assert 1.5 < s["wifi_age_s"] < 3
+
+
+def test_runs_upload_list_download_delete():
+    from fastapi.testclient import TestClient
+    with tempfile.TemporaryDirectory() as d:
+        with TestClient(build_app(_args(d))) as c:
+            t = 1_765_000_000.0
+            body = "\n".join([json.dumps({"meta": {"name": "old", "t0": t}}),
+                              json.dumps({"ts": t + 1, "src": "wifi", "kind": "stats", "data": {"rssi": -60}}),
+                              json.dumps({"ts": t + 9, "src": "wifi", "kind": "roam_done", "data": {"bssid": "x"}})])
+            r = c.post("/api/run/upload", files={"file": ("old copy.jsonl", body, "application/x-ndjson")}).json()
+            assert r["name"] == "old_copy" and r["lines"] == 3
+            # a second copy of the same file does not overwrite the first
+            assert c.post("/api/run/upload", files={"file": ("old copy.jsonl", body)}).json()["name"] == "old_copy_2"
+            assert c.post("/api/run/upload", files={"file": ("x.jsonl", "hello\nworld")}).status_code == 400
+            runs = {x["name"]: x for x in c.get("/api/runs").json()}
+            assert runs["old_copy"]["t0"] == t and runs["old_copy"]["t1"] == t + 9 and runs["old_copy"]["roams"] == 1
+            assert runs["t"]["live"] is True
+            dl = c.get("/api/run/old_copy?download=1")
+            assert dl.status_code == 200 and "attachment" in dl.headers["content-disposition"]
+            assert c.delete("/api/run/t").status_code == 409          # recording
+            assert c.delete("/api/run/old_copy").json()["ok"]
+            assert c.get("/api/run/old_copy").status_code == 404
+            assert c.delete("/api/run/../t").status_code in (404, 409)
+
+
+def test_start_stop_named_run():
+    from fastapi.testclient import TestClient
+    with tempfile.TemporaryDirectory() as d:
+        with TestClient(build_app(_args(d))) as c:
+            assert c.post("/api/run/start?name=Office floor 2").json()["run"] == "Office_floor_2"
+            assert Path(d, "Office_floor_2.jsonl").exists()
+            c.post("/api/run/stop")
+            assert c.get("/api/status").json()["run"] is None
+
+
+def test_clock_from_browser_shifts_run():
+    """A Pi that booted a day behind: the browser's time moves the run, nothing is lost."""
+    from fastapi.testclient import TestClient
+    from piroam import clock, models
+    with tempfile.TemporaryDirectory() as d:
+        old_helper, clock.HELPER = clock.HELPER, str(Path(d, "no-helper"))   # never touch the real clock
+        models.CLOCK_OFFSET = -86400.0                                       # host a day behind
+        try:
+            with TestClient(build_app(_args(d, name=None))) as c:
+                stale = c.get("/api/status").json()
+                assert abs(stale["time"] - (_t.time() - 86400)) < 5
+                r = c.post(f"/api/clock?ts={_t.time()}").json()
+                assert r["changed"] and r["how"] == "offset" and abs(r["delta_s"] - 86400) < 5
+                assert abs(c.get("/api/status").json()["time"] - _t.time()) < 2
+                runs = list(Path(d).glob("run_*.jsonl"))
+                assert len(runs) == 1 and runs[0].stem == r["run"]
+                lines = [json.loads(x) for x in runs[0].read_text().splitlines()]
+                assert abs(lines[0]["meta"]["t0"] - _t.time()) < 10
+                assert not c.post(f"/api/clock?ts={_t.time()}").json()["changed"]
+        finally:
+            models.CLOCK_OFFSET = 0.0
+            clock.HELPER = old_helper
+            clock.state.update(how=None, delta_s=None, at=None)

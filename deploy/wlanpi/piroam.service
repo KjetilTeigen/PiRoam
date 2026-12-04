@@ -1,0 +1,22 @@
+[Unit]
+Description=PiRoam iPhone Wi-Fi roaming logger (wifid log over USB)
+After=network-online.target usbmuxd.service
+Wants=network-online.target
+# the survey edition (RoamLogger) uses the same port and iPhone: never both
+Conflicts=roamlogger.service
+
+[Service]
+User=wlanpi
+# pymobiledevice3 keeps its pairing data in $HOME/.pymobiledevice3
+Environment=HOME=/home/wlanpi
+WorkingDirectory=/home/wlanpi/piroam
+ExecStart=/home/wlanpi/piroam/.venv/bin/piroam --wifi ios
+Restart=on-failure
+RestartSec=5
+# stop signal to piroam only; it stops its own log reader. Anything left
+# after 10 s is killed, so Stop on the front panel never hangs.
+KillMode=mixed
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

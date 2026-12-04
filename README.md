@@ -209,6 +209,23 @@ source and nobody should profit from locking it up.
 - Anything built on PiRoam has to be published under AGPL-3.0 too. We will copy
   any such work and release it here, free, for everyone.
 
-Fixes and improvements are welcome as pull requests.
+## Contributing
+
+Contributions are very welcome: bug reports, log lines from new iOS versions,
+fixes, new features and better docs. Read [CONTRIBUTING.md](CONTRIBUTING.md)
+to get started.
+
+## Where the code comes from
+
+PiRoam was written from scratch for this project. It contains no code from
+other Wi-Fi roaming or survey tools, free or commercial. It uses these open
+source libraries, installed separately:
+
+| library | license | used for |
+|---|---|---|
+| [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) | GPL-3.0-or-later | reading the iPhone log over USB |
+| [FastAPI](https://github.com/fastapi/fastapi) | MIT | the web server |
+| [Uvicorn](https://github.com/encode/uvicorn) | BSD-3-Clause | running the server |
+| [python-multipart](https://github.com/Kludex/python-multipart) | Apache-2.0 | loading old copies of runs |
 
 Copyright (C) 2026 PiRoam contributors.

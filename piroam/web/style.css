@@ -163,3 +163,5 @@ body.has-full{overflow:hidden}
   background:#161b22;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px;box-shadow:0 6px 20px #000a;transition:.25s;z-index:100}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 @media (max-width:700px){ .zhint{display:none} #run-name{min-width:0;flex:1} .zoombar .pill{display:none} }
+/* a long run name in the header is cut with ... on a phone, never off the screen */
+@media (max-width:700px){ .run{min-width:0;margin-left:auto} #conn{display:inline-block;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle} }

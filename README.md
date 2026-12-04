@@ -12,6 +12,12 @@ log over the USB cable and shows it in a browser:
 
 Every recording is saved, so you can replay it, explore it and download it later.
 
+![PiRoam Live view: tiles, six charts and the roam timeline of an 18 minute walk](docs/images/live.png)
+
+<sub>All pictures here use made-up data from
+[tools/make_demo_run.py](tools/make_demo_run.py): an invented office with five
+APs on 2.4, 5 and 6 GHz.</sub>
+
 There is no app to install on the phone, no cloud and no account. All the source
 code is in this repository. PiRoam is free software under the
 [GNU AGPL-3.0](LICENSE): read [Free forever](#free-forever) below.
@@ -19,6 +25,33 @@ code is in this repository. PiRoam is free software under the
 > PiRoam is an independent project. It is not made, endorsed or supported by
 > the WLAN Pi project or by Apple. "WLAN Pi" and "iPhone" are used here only to
 > say what PiRoam runs on and works with.
+
+## Recommended setup
+
+![iPhone on a USB cable into the WLAN Pi; the dashboard opens in a browser over Ethernet, Wi-Fi, USB OTG or Bluetooth](docs/images/setup.svg)
+
+- **The iPhone goes into a USB-A port on the WLAN Pi.** PiRoam reads the
+  phone's Wi-Fi log, and its clock, over that cable. Nothing is installed on
+  the phone.
+- **The front panel starts and stops PiRoam:** Apps > PiRoam.
+- **Any browser shows the dashboard:** over Ethernet or Wi-Fi, a laptop on the
+  USB OTG cable, or a phone over Bluetooth, even the same iPhone.
+- **No SSH while you work.** SSH (or a keyboard) is only needed once, to install
+  PiRoam on the Pi.
+
+## What you get
+
+Every value comes from the iPhone's own Wi-Fi log, so it is what the phone
+itself sees:
+
+| | |
+|---|---|
+| **Signal** | RSSI, RSSI per antenna, noise floor, SNR |
+| **Channel** | channel, width and band (2.4, 5, 6 GHz); channel busy (CCA) split into **self**, **other** (other Wi-Fi) and **interference** (non-Wi-Fi) |
+| **Link health** | beacon loss %, Tx PER, Tx and Rx retry %, Tx / Rx / fallback PHY rate |
+| **Experience** | latency p50 and p95, Apple's link score (1 to 5), moving or stationary |
+| **Roams** | from and to AP, reason, roam time in ms, trigger threshold, every candidate with RSSI, score and AP load, scans, aborts, packets lost |
+| **Joins and drops** | association, authentication, link-up and IPv4 time in ms; link down, deauth, beacon lost |
 
 ## How it works
 
@@ -81,7 +114,8 @@ Something wrong? `sudo sh deploy/wlanpi/doctor.sh` checks every part, and
 
 1. Plug the iPhone into a USB port on the Pi. Unlock the phone and tap **Trust**.
 2. On the front panel, choose **Apps > PiRoam > Start**.
-3. Open the dashboard in any browser, using an address shown under **Status**:
+3. Open the dashboard in any browser, using an address shown under **Status**
+   (no SSH needed):
    - over Ethernet or Wi-Fi: `http://<pi address>:8080`;
    - from a laptop on the USB OTG cable: `http://198.18.42.1:8080`;
    - from your phone over Bluetooth pairing (PAN): `http://198.18.43.1:8080`.
@@ -116,6 +150,8 @@ PiRoam from setting the clock from the iPhone (see [Clock](#clock)).
     returns to the live window.
   - When you zoom in far enough, every sample shows as a dot. Large ranges keep
     every spike: each pixel column shows its lowest and highest value.
+
+  ![Zoomed in on 4 minutes: a roam into a 2.4 GHz AP where a microwave oven raises CCA interference, retries and latency, then a roam out](docs/images/zoom.png)
 - **Charts:**
   - Click a tile to show or hide that metric.
   - Click a legend chip to hide a line.
@@ -134,6 +170,8 @@ PiRoam from setting the clock from the iPhone (see [Clock](#clock)).
 
 **Explore** loads a saved run and filters it:
 
+![Explore with the Interference preset: 30 samples on the 2.4 GHz AP, with summary, overview, distribution, scatter, per-AP table and roams](docs/images/explore.png)
+
 - **Filters:**
   - Time: drag on the overview.
   - Band and AP.
@@ -143,6 +181,10 @@ PiRoam from setting the clock from the iPhone (see [Clock](#clock)).
 - **Results:** a summary, a distribution, a scatter of one metric against
   another, a per-AP table and the list of roams.
 - **CSV** exports the selected samples.
+
+On a phone the same dashboard stacks into one column:
+
+<img src="docs/images/phone.png" alt="PiRoam on a phone: tiles and charts in one column" width="300">
 
 **Runs** lists every saved recording with its start time, length, roam count and size.
 
@@ -192,6 +234,9 @@ How it is set:
 - The dashboard is plain HTML, CSS and JavaScript with no libraries, in
   [piroam/web](piroam/web).
 - The WLAN Pi front panel parts are in [deploy/wlanpi](deploy/wlanpi).
+- `python tools/make_demo_run.py runs/demo_office_walk.jsonl` writes the made-up
+  demo run, to try the dashboard without a phone (Runs > Replay).
+  [tools/screenshots.mjs](tools/screenshots.mjs) retakes the README pictures.
 
 ## Free forever
 

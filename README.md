@@ -167,6 +167,16 @@ python3 -m venv .venv && .venv/bin/pip install -e ".[ios]"
 
 **Live** has tiles with the current values, a row of charts and the roam timeline.
 
+- **Layout:** pick **Classic** (tiles on top, charts, timeline, log) or **Wide**
+  for a big screen (tiles left, the event log in the middle, charts right, the
+  timeline across the bottom).
+  - **Edit layout** lets you drag any panel by its top bar and resize it from
+    its corner. The other panels make room. **Done** keeps it as **My layout**,
+    saved in this browser.
+  - On a phone the dashboard stays one column.
+
+  ![Wide layout: tiles on the left, the event log in the middle, six charts on the right and the roam timeline across the bottom](docs/images/wide.png)
+
 - **Window:** 1 min, 5 min, 15 min, 1 h or the whole run. Live views keep
   scrolling.
 - **Zoom:**

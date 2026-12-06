@@ -27,16 +27,6 @@
 
 <main>
 <section id="live" class="view on">
-  <div class="tiles">
-    <div class="tile wide"><label>Network</label><b id="t-ssid">-</b><span id="t-wband"></span><small id="t-bssid">-</small><small id="t-sec"></small></div>
-    <div class="tile" data-m="rssi" title="Click to show / hide in the charts"><label>RSSI</label><b id="t-rssi">-</b><span id="t-chains">dBm</span><small id="t-motion"></small></div>
-    <div class="tile" data-m="snr" title="Click to show / hide in the charts"><label>SNR</label><b id="t-snr">-</b><span>dB</span><small id="t-noise"></small></div>
-    <div class="tile" data-m="cca" title="Click to show / hide in the charts"><label>Channel busy (CCA)</label><b id="t-cca">-</b><span>%</span><small id="t-cca-sio"></small></div>
-    <div class="tile" data-m="bcn" title="Click to show / hide in the charts"><label>Beacon loss</label><b id="t-bcn">-</b><span>%</span><small id="t-retry"></small></div>
-    <div class="tile" data-m="tx" title="Click to show / hide in the charts"><label>PHY rate tx / rx</label><b id="t-rate">-</b><span>Mbps</span></div>
-    <div class="tile" data-m="p95" title="Click to show / hide in the charts"><label>Latency p95</label><b id="t-lat">-</b><span>ms</span><small id="t-lqa"></small></div>
-    <div class="tile"><label>Roams</label><b id="t-roams">0</b><small id="t-lastroam"></small><small id="t-edge"></small></div>
-  </div>
   <div class="winbar"><span>Window</span>
     <button class="win" data-s="60">1 min</button>
     <button class="win on" data-s="300">5 min</button>
@@ -46,15 +36,30 @@
     <span id="zoombar" class="zoombar" hidden><span id="zoom-txt" class="pill"></span><button id="btn-zback" class="win act" title="Previous zoom">&#x2190; Back</button><button id="btn-zout" class="win act" title="Zoom out (or pinch)">&minus;</button><button id="btn-zreset" class="win act" title="Back to the live window">Reset zoom</button></span>
     <button id="btn-live" class="win act" hidden title="Stop the replay, back to the live data">Back to live</button>
     <span class="grow"></span>
+    <select id="layout-pick" class="win act lay" title="Ready layouts: Classic, or Wide for big screens (tiles left, log in the middle, charts right)">
+      <option value="classic">Classic layout</option><option value="wide">Wide layout</option><option value="custom">My layout</option></select>
+    <button id="btn-editlayout" class="win act lay" title="Move panels by their top bar, resize them from the corner">Edit layout</button>
     <button id="btn-addchart" class="win act" title="Add an empty chart">+ chart</button>
     <button id="btn-resetcharts" class="win act" title="Back to the default charts">Reset charts</button>
   </div>
   <p class="zhint">Drag across a chart or the timeline to zoom in, pinch or Ctrl + scroll to zoom, scroll sideways to pan. Double-click for full screen.</p>
+  <div id="board">
+  <div class="tiles" data-panel="tiles">
+    <div class="tile wide"><label>Network</label><b id="t-ssid">-</b><span id="t-wband"></span><small id="t-bssid">-</small><small id="t-sec"></small></div>
+    <div class="tile" data-m="rssi" title="Click to show / hide in the charts"><label>RSSI</label><b id="t-rssi">-</b><span id="t-chains">dBm</span><small id="t-motion"></small></div>
+    <div class="tile" data-m="snr" title="Click to show / hide in the charts"><label>SNR</label><b id="t-snr">-</b><span>dB</span><small id="t-noise"></small></div>
+    <div class="tile" data-m="cca" title="Click to show / hide in the charts"><label>Channel busy (CCA)</label><b id="t-cca">-</b><span>%</span><small id="t-cca-sio"></small></div>
+    <div class="tile" data-m="bcn" title="Click to show / hide in the charts"><label>Beacon loss</label><b id="t-bcn">-</b><span>%</span><small id="t-retry"></small></div>
+    <div class="tile" data-m="tx" title="Click to show / hide in the charts"><label>PHY rate tx / rx</label><b id="t-rate">-</b><span>Mbps</span></div>
+    <div class="tile" data-m="p95" title="Click to show / hide in the charts"><label>Latency p95</label><b id="t-lat">-</b><span>ms</span><small id="t-lqa"></small></div>
+    <div class="tile"><label>Roams</label><b id="t-roams">0</b><small id="t-lastroam"></small><small id="t-edge"></small></div>
+  </div>
   <div class="charts" id="charts"></div>
-  <div class="tl"><figure><figcaption>Roam timeline: <i>AP</i> / <i>band, channel</i> / <i style="color:var(--ok)">&#9650; roam</i> <i style="color:var(--alt)">&#9632; join</i> <i style="color:var(--bad)">&#10005; link down</i></figcaption>
+  <div class="tl" data-panel="timeline"><figure><figcaption>Roam timeline: <i>AP</i> / <i>band, channel</i> / <i style="color:var(--ok)">&#9650; roam</i> <i style="color:var(--alt)">&#9632; join</i> <i style="color:var(--bad)">&#10005; link down</i></figcaption>
     <div class="tl-wrap"><canvas id="c-tl" height="168"></canvas><div id="tl-tip" class="tl-tip" hidden></div></div>
     <div id="tl-summary" class="tl-summary"></div></figure></div>
-  <div class="log"><h3>Roams, joins, link events</h3><ul id="events"></ul></div>
+  <div class="log" data-panel="log"><h3>Roams, joins, link events</h3><ul id="events"></ul></div>
+  </div>
 </section>
 
 <section id="explore" class="view">
@@ -99,5 +104,6 @@
 
 <script src="/static/app.js"></script>
 <script src="/static/explore.js"></script>
+<script src="/static/layout.js"></script>
 </body>
 </html>

@@ -245,15 +245,17 @@ const DEFAULT_CHARTS = [
   { series: ["tx", "rx", "cca"], hidden: [] },
 ];
 const CHART_KEY = "rl.charts.v1";
+// each chart keeps an id, so the layout remembers where it goes
+const newId = () => "c" + Math.random().toString(36).slice(2, 8);
 let CHARTS = loadCharts();
 function loadCharts() {
   try {
     const c = JSON.parse(localStorage.getItem(CHART_KEY));
-    if (Array.isArray(c) && c.length) return c.map(x => ({ series: x.series.filter(k => METRICS[k]), hidden: (x.hidden || []).filter(k => METRICS[k]) }));
+    if (Array.isArray(c) && c.length) return c.map(x => ({ id: x.id || newId(), series: x.series.filter(k => METRICS[k]), hidden: (x.hidden || []).filter(k => METRICS[k]) }));
   } catch (e) { /* fall back to defaults */ }
-  return DEFAULT_CHARTS.map(c => ({ series: [...c.series], hidden: [...c.hidden] }));
+  return DEFAULT_CHARTS.map(c => ({ id: newId(), series: [...c.series], hidden: [...c.hidden] }));
 }
-const saveCharts = () => localStorage.setItem(CHART_KEY, JSON.stringify(CHARTS.map(c => ({ series: c.series, hidden: c.hidden }))));
+const saveCharts = () => localStorage.setItem(CHART_KEY, JSON.stringify(CHARTS.map(c => ({ id: c.id, series: c.series, hidden: c.hidden }))));
 const unitsOf = (c) => [...new Set(c.series.map(k => METRICS[k].unit))];
 const shown = (c) => c.series.filter(k => !c.hidden.includes(k));
 function chartsChanged() { saveCharts(); buildCharts(); }
@@ -267,7 +269,7 @@ function buildCharts() {
       const fits = units.length < 2 || units.includes(m.unit);
       return `<option value="${k}"${fits ? "" : " disabled"}>${m.label} (${m.unit})${fits ? "" : ", 2 axes in use"}</option>`;
     }).join("");
-    const f = document.createElement("figure"); f.className = "chart";
+    const f = document.createElement("figure"); f.className = "chart"; f.dataset.panel = c.id;
     f.innerHTML = `<figcaption>`
       + c.series.map(k => `<span class="chip${c.hidden.includes(k) ? " off" : ""}" data-k="${k}" title="Click to show / hide">`
         + `<i style="background:${METRICS[k].color}"></i>${METRICS[k].label}<b></b><u data-rm="${k}" title="Remove from chart">&times;</u></span>`).join("")
@@ -291,10 +293,11 @@ function buildCharts() {
     c.el = f; c.cv = cv; c.tip = f.querySelector(".ctip");
   });
   syncTiles();
+  if (typeof Layout !== "undefined") Layout.afterBuild();      // size the new panels
   drawChartsNow();
 }
-function addChart() { CHARTS.push({ series: [], hidden: [] }); chartsChanged(); }
-function resetCharts() { CHARTS = DEFAULT_CHARTS.map(c => ({ series: [...c.series], hidden: [] })); chartsChanged(); }
+function addChart() { CHARTS.push({ id: newId(), series: [], hidden: [] }); chartsChanged(); }
+function resetCharts() { CHARTS = DEFAULT_CHARTS.map(c => ({ id: newId(), series: [...c.series], hidden: [] })); chartsChanged(); }
 
 // tiles: click to show / hide that metric; if no chart has it, add it where its unit fits
 function toggleMetric(k) {
@@ -304,7 +307,7 @@ function toggleMetric(k) {
   else {
     const u = METRICS[k].unit;
     const c = CHARTS.find(c => unitsOf(c).includes(u)) || CHARTS.find(c => unitsOf(c).length < 2);
-    if (c) c.series.push(k); else CHARTS.push({ series: [k], hidden: [] });
+    if (c) c.series.push(k); else CHARTS.push({ id: newId(), series: [k], hidden: [] });
   }
   chartsChanged();
 }
@@ -352,6 +355,7 @@ function closeFull(fromHistory) {
   document.body.classList.remove("has-full");
   FULL = null;
   if (!fromHistory && history.state && history.state.full) history.back();
+  if (typeof Layout !== "undefined") Layout.apply(false);     // back to its panel size
   drawChartsNow();
 }
 window.addEventListener("popstate", () => { if (FULL) closeFull(true); });

@@ -58,6 +58,10 @@ try {
   // 1. the whole Live view: tiles, six charts, timeline, AP table
   await open(1400, 1500, S);
   await shot("live.png", "#live", S, UNTIL);
+  // the Wide layout: tiles left, log in the middle, charts right, timeline below
+  await ev(`const s = document.getElementById("layout-pick"); s.value = "wide"; s.onchange({ target: s }); return 1`);
+  await shot("wide.png", "body", S, null);
+  await ev(`const s = document.getElementById("layout-pick"); s.value = "classic"; s.onchange({ target: s }); return 1`);
   // 2. zoomed into the 2.4 GHz stretch with the microwave oven: every sample a dot
   await ev(`const s = TL.segs.find(x => x.band === "2.4"); ZOOM = [s.start - 70, s.end + 50]; syncZoomBar(); drawChartsNow(); return 1`);
   await shot("zoom.png", "#live", S, UNTIL);

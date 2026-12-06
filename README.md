@@ -26,7 +26,56 @@ code is in this repository. PiRoam is free software under the
 > the WLAN Pi project or by Apple. "WLAN Pi" and "iPhone" are used here only to
 > say what PiRoam runs on and works with.
 
-## Recommended setup
+## Try it on a MacBook, right now
+
+No installer, no app, no account. On a Mac with an iPhone and a cable:
+
+```bash
+git clone https://github.com/KjetilTeigen/PiRoam.git
+cd PiRoam
+./run.sh
+```
+
+1. Plug in the iPhone, unlock it and tap **Trust** if it asks. PiRoam reads only
+   a phone on the USB cable, never one the Mac reaches over Wi-Fi. The top right
+   of the dashboard shows which phone it is reading, or "no iPhone on USB".
+2. `./run.sh` sets itself up the first time (about a minute, it needs internet
+   once) and opens the dashboard in your browser.
+3. Walk around with the phone. Stop with Ctrl+C. Runs are saved in `runs/`.
+
+No iPhone at hand? `./run.sh --demo` shows made-up data, and **Runs > Replay**
+plays a finished 18 minute demo walk.
+
+- **What it needs:** Python 3.9 or newer, which macOS has. If the Mac asks to
+  install the command line tools, say yes (or run `xcode-select --install`).
+- **What it touches:** nothing outside the folder. Everything goes in `.venv`
+  and `runs/` inside it. Delete the folder to remove PiRoam.
+- **Options:** any `piroam` option works, for example `./run.sh --port 8090`.
+  If port 8080 is taken, `run.sh` picks the next free one.
+- **No git?** Download the ZIP from the green **Code** button on GitHub, unzip
+  it and run `sh run.sh` in that folder.
+- **Linux PC:** the same, with `usbmuxd` installed (`sudo apt install usbmuxd`).
+
+Other options: `--raw` also saves the whole device log next to the run.
+`--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam
+from setting the clock from the iPhone (see [Clock](#clock)).
+`--phone-tool idevice` or `--phone-tool pymobiledevice3` picks the reader
+(default: idevice when it is installed). `run.sh` downloads idevice's tools into
+`.venv/bin`, checked against their SHA-256, and installs pymobiledevice3 only
+when there is no idevice build for the computer. On the WLAN Pi (arm64)
+PiRoam builds idevice itself ([workflow](.github/workflows/idevice-arm64.yml));
+until that build is published the Pi uses pymobiledevice3.
+
+Prefer to set it up yourself:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e .
+sh deploy/get-idevice.sh .venv/bin  # the reader (or: .venv/bin/pip install -e ".[ios]")
+.venv/bin/piroam --wifi ios          # the plugged-in iPhone
+.venv/bin/piroam --demo              # made-up data, no phone needed
+```
+
+## Recommended setup on a WLAN Pi
 
 ![iPhone on a USB cable into the WLAN Pi; the dashboard opens in a browser over Ethernet, Wi-Fi, USB OTG or Bluetooth](docs/images/setup.svg)
 
@@ -81,7 +130,7 @@ its timestamp. It is easy to read in any language.
 1. Copy this repository to the Pi as `/home/wlanpi/piroam`:
 
    ```bash
-   git clone https://github.com/KjetilTeigen/piroam.git /home/wlanpi/piroam
+   git clone https://github.com/KjetilTeigen/PiRoam.git /home/wlanpi/piroam
    ```
 
    You can also copy it from a computer with `rsync` or `scp`.
@@ -121,55 +170,6 @@ Something wrong? `sudo sh deploy/wlanpi/doctor.sh` checks every part, and
    - from a laptop on the USB OTG cable: `http://198.18.42.1:8080`;
    - from your phone over Bluetooth pairing (PAN): `http://198.18.43.1:8080`.
 4. Walk. When you are done, choose **Stop** on the front panel. The run is saved.
-
-## Try it on a Mac, right now
-
-No installer, no app, no account. On a Mac with an iPhone and a cable:
-
-```bash
-git clone https://github.com/KjetilTeigen/piroam.git
-cd piroam
-./run.sh
-```
-
-1. Plug in the iPhone, unlock it and tap **Trust** if it asks. PiRoam reads only
-   a phone on the USB cable, never one the Mac reaches over Wi-Fi. The top right
-   of the dashboard shows which phone it is reading, or "no iPhone on USB".
-2. `./run.sh` sets itself up the first time (about a minute, it needs internet
-   once) and opens the dashboard in your browser.
-3. Walk around with the phone. Stop with Ctrl+C. Runs are saved in `runs/`.
-
-No iPhone at hand? `./run.sh --demo` shows made-up data, and **Runs > Replay**
-plays a finished 18 minute demo walk.
-
-- **What it needs:** Python 3.9 or newer, which macOS has. If the Mac asks to
-  install the command line tools, say yes (or run `xcode-select --install`).
-- **What it touches:** nothing outside the folder. Everything goes in `.venv`
-  and `runs/` inside it. Delete the folder to remove PiRoam.
-- **Options:** any `piroam` option works, for example `./run.sh --port 8090`.
-  If port 8080 is taken, `run.sh` picks the next free one.
-- **No git?** Download the ZIP from the green **Code** button on GitHub, unzip
-  it and run `sh run.sh` in that folder.
-- **Linux PC:** the same, with `usbmuxd` installed (`sudo apt install usbmuxd`).
-
-Other options: `--raw` also saves the whole device log next to the run.
-`--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam
-from setting the clock from the iPhone (see [Clock](#clock)).
-`--phone-tool idevice` or `--phone-tool pymobiledevice3` picks the reader
-(default: idevice when it is installed). `run.sh` downloads idevice's tools into
-`.venv/bin`, checked against their SHA-256, and installs pymobiledevice3 only
-when there is no idevice build for the computer. On the WLAN Pi (arm64)
-PiRoam builds idevice itself ([workflow](.github/workflows/idevice-arm64.yml));
-until that build is published the Pi uses pymobiledevice3.
-
-Prefer to set it up yourself:
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -e .
-sh deploy/get-idevice.sh .venv/bin  # the reader (or: .venv/bin/pip install -e ".[ios]")
-.venv/bin/piroam --wifi ios          # the plugged-in iPhone
-.venv/bin/piroam --demo              # made-up data, no phone needed
-```
 
 ## Dashboard
 

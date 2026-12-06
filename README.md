@@ -185,6 +185,11 @@ sh deploy/get-idevice.sh .venv/bin  # the reader (or: .venv/bin/pip install -e "
 
   ![Wide layout: tiles on the left, the event log in the middle, six charts on the right and the roam timeline across the bottom](docs/images/wide.png)
 
+- **Anonymize** (top right) shows made-up BSSIDs, SSIDs, IP addresses and phone
+  name everywhere: tiles, charts, timeline, log, Explore and its CSV. Good for
+  screenshots on social media. The same real value always gets the same made-up
+  one in your browser, and the radios of one AP still look related. Saved runs
+  and **Save** keep the real values.
 - **Window:** 1 min, 5 min, 15 min, 1 h or the whole run. Live views keep
   scrolling.
 - **Zoom:**

@@ -195,3 +195,5 @@ body.editing #board.grid canvas{pointer-events:none}
 .ph-ghost{border:2px dashed #58a6ff;border-radius:10px;background:#58a6ff14;pointer-events:none;z-index:1}
 /* full screen wins over the board position */
 #board.grid figure.full{position:fixed;inset:0;z-index:50;overflow:auto;height:auto}
+.pill.anon{cursor:pointer;background:none;font:inherit;font-size:12px}
+.pill.anon.on{color:#3fb950;border-color:#3fb95088}

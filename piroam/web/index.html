@@ -22,7 +22,7 @@
     <button class="tab" data-tab="explore">Explore</button>
     <button class="tab" data-tab="runs">Runs</button>
   </nav>
-  <div class="run"><span id="phone" class="pill" hidden></span> <span id="conn" class="pill">connecting</span></div>
+  <div class="run"><button id="btn-anon" class="pill anon" title="Show made-up BSSIDs, SSIDs, IP addresses and phone name, for screenshots you share. Saved runs keep the real values.">Anonymize</button> <span id="phone" class="pill" hidden></span> <span id="conn" class="pill">connecting</span></div>
 </header>
 
 <main>
@@ -102,6 +102,7 @@
 </section>
 </main>
 
+<script src="/static/anon.js"></script>
 <script src="/static/app.js"></script>
 <script src="/static/explore.js"></script>
 <script src="/static/layout.js"></script>

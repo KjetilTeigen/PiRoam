@@ -789,6 +789,7 @@ function onWifi(env) {
 let replaying = false;
 function handle(env, fromReplay) {
   if (env.meta) return;
+  env = Anon.env(env);
   if (replaying && !fromReplay) return;
   if (env.ts && env.ts > lastTs) lastTs = env.ts;
   if (env.src === "wifi" && env.kind !== "roam_app") onWifi(env);
@@ -880,7 +881,7 @@ async function checkPhone() {
     if (!p || replaying) { el.hidden = true; return; }
     el.hidden = false;
     if (p.state === "connected") {
-      el.textContent = `${p.name || "iPhone"} on USB`;
+      el.textContent = `${Anon.phone(p.name) || "iPhone"} on USB`;
       el.title = "PiRoam is reading this iPhone's Wi-Fi log over the USB cable";
       el.classList.remove("warn");
     } else {
@@ -891,8 +892,27 @@ async function checkPhone() {
   } catch (e) { el.hidden = true; }
 }
 
+// ---------- anonymize: made-up names for screenshots you share ----------
+function syncAnon() {
+  const b = $("btn-anon");
+  b.classList.toggle("on", Anon.on);
+  b.textContent = Anon.on ? "Anonymized" : "Anonymize";
+}
+$("btn-anon").onclick = async () => {
+  Anon.set(!Anon.on);
+  syncAnon();
+  toast(Anon.on ? "Anonymized: BSSIDs, SSIDs, IP addresses and the phone name are made up. Saved runs keep the real values." : "Showing the real names again");
+  checkPhone();
+  if ($("explore").classList.contains("on") && $("x-run").value) xLoad($("x-run").value);
+  if (replaying && replayName) replayRun(replayName);
+  else if (!replaying) { resetView(); reconnectNow(); }
+};
+syncAnon();
+
+let sock = null;
+function reconnectNow() { if (sock) { sock.onclose = null; sock.close(); } connect(); }
 function connect() {
-  const ws = new WebSocket(`ws://${location.host}/ws`);
+  const ws = sock = new WebSocket(`ws://${location.host}/ws`);
   ws.onopen = () => { $("dot").classList.add("on"); if (!replaying) $("conn").textContent = "live"; };
   ws.onclose = () => { $("dot").classList.remove("on"); $("conn").textContent = "reconnecting"; setTimeout(connect, 1500); };
   ws.onmessage = (e) => handle(JSON.parse(e.data));

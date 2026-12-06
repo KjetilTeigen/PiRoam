@@ -31,6 +31,7 @@ function xParse(txt) {
     if (!l.trim()) continue;
     let env; try { env = JSON.parse(l); } catch (e) { continue; }
     if (env.meta) continue;
+    env = Anon.env(env);
     const d = env.data || {}, x = d.extra || {}, t = env.ts;
     if (env.src !== "wifi") continue;
     const k = env.kind;

@@ -89,7 +89,12 @@ journalctl -t piroam -n 1 --no-pager -o cat 2>/dev/null | grep -E "clock set|iPh
 echo "== iPhone"
 if lsusb 2>/dev/null | grep -qi "apple"; then ok "iPhone on USB: $(lsusb | grep -i apple | head -1 | cut -d' ' -f7-)"; else bad "no iPhone on USB (plug it in, tap Trust)"; fi
 if systemctl is-active --quiet usbmuxd; then ok "usbmuxd running"; else info "usbmuxd not running (it starts when the iPhone is plugged in)"; fi
-if [ -x "$PROJ/.venv/bin/pymobiledevice3" ]; then
+if [ -x "$PROJ/.venv/bin/idevice_id" ]; then
+  DEV=$(sudo -u wlanpi env HOME=/home/wlanpi timeout 15 "$PROJ/.venv/bin/idevice_id" 2>&1)
+  case "$DEV" in *"connection_type: Usb"*) ok "iPhone visible to idevice (reader: idevice)";;
+    *) bad "idevice does not see the iPhone (Trust on the phone?): $(echo "$DEV" | tail -2 | tr '\n' ' ')";; esac
+elif [ -x "$PROJ/.venv/bin/pymobiledevice3" ]; then
+  info "reader: pymobiledevice3 (no idevice build installed)"
   DEV=$(sudo -u wlanpi env HOME=/home/wlanpi timeout 30 "$PROJ/.venv/bin/pymobiledevice3" usbmux list 2>&1)
   case "$DEV" in *Identifier*|*UniqueDeviceID*|*DeviceName*) ok "iPhone visible to pymobiledevice3";;
     *Traceback*) info "pymobiledevice3 crashed, see above";;

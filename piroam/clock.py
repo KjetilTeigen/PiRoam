@@ -88,7 +88,24 @@ async def _maybe(x):
 async def iphone_time() -> Optional[float]:
     """The plugged-in iPhone's time, read over USB (usbmux + lockdown), as it is
     now. None when no trusted phone answers. Works with the sync and the async
-    pymobiledevice3 API. The read takes about 1 ms; the half round trip is added."""
+    pymobiledevice3 API. The read takes about 1 ms; the half round trip is added.
+    With idevice the call takes a program start (about 0.1 s); the middle counts."""
+    from .sources import ios_wifi
+    if ios_wifi.phone_tool() == "idevice":
+        udid = ios_wifi.PHONE.get("udid")
+        if not udid:
+            found = await ios_wifi.usb_iphone()
+            if not found:
+                return None
+            udid = found[0]
+        v, a, b = await ios_wifi.idevice_value(udid, "TimeIntervalSince1970")
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            return None
+        if b - a > 1.5:
+            return None                      # slow answer: cannot judge
+        return time.time() + (v - (a + b) / 2)
     try:
         from pymobiledevice3.lockdown import create_using_usbmux
     except ImportError:

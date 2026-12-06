@@ -107,6 +107,8 @@ def test_clock_from_browser_shifts_run():
 def _fake_pmd(monkeypatch, phone_ts, asynchronous):
     """A stand-in pymobiledevice3 whose phone clock reads phone_ts()."""
     import types
+    from piroam.sources import ios_wifi
+    monkeypatch.setattr(ios_wifi, "TOOL", "pymobiledevice3")
 
     class Lockdown:
         closed = False
@@ -179,7 +181,7 @@ def test_clock_from_iphone_over_usb(monkeypatch):
         models.CLOCK_OFFSET = -86400.0
         try:
             args = _args(d, name=None)
-            args.wifi = "ios"
+            args.wifi, args.phone_tool = "ios", "pymobiledevice3"
             with TestClient(build_app(args)) as c:
                 for _ in range(50):
                     if (c.get("/api/status").json().get("clock") or {}).get("source") == "iPhone":
@@ -237,3 +239,74 @@ def test_usb_iphone_ignores_phone_over_wifi(monkeypatch):
     assert asyncio.run(ios_wifi.usb_iphone()) is None
     devices.append(types.SimpleNamespace(serial="USB1", connection_type="USB", is_usb=True))
     assert asyncio.run(ios_wifi.usb_iphone()) == ("USB1", "Test phone")
+
+
+def _fake_idevice(monkeypatch, d, phone_offset=0.0, conn="Usb"):
+    """Stand-in idevice programs (idevice_id, idevice-tools) as small shell scripts."""
+    import os
+    from piroam.sources import ios_wifi
+    ids = Path(d, "idevice_id")
+    ids.write_text("#!/bin/sh\ncat <<'EOF'\n[\n    UsbmuxdDevice {\n        connection_type: %s,\n"
+                   "        udid: \"UDID-1\",\n        device_id: 7,\n    },\n]\nEOF\n" % conn)
+    tools = Path(d, "idevice-tools")
+    tools.write_text("#!/bin/sh\n"
+                     "case \"$*\" in\n"
+                     "  *'lockdown get DeviceName'*) echo '\"Lab phone\"' ;;\n"
+                     "  *'lockdown get TimeIntervalSince1970'*) python3 -c 'import time; print(time.time() + %s)' ;;\n"
+                     "  *syslog_relay*) echo 'Dec  6 18:35:25 Lab-phone wifid(WiFiPolicy)[1] <Notice>: hello' ;;\n"
+                     "  *) exit 2 ;;\nesac\n" % phone_offset)
+    for f in (ids, tools):
+        f.chmod(0o755)
+    monkeypatch.setenv("PIROAM_IDEVICE", str(tools))
+    monkeypatch.setattr(ios_wifi, "TOOL", "auto")
+    monkeypatch.setattr(ios_wifi, "PHONE", dict(ios_wifi.PHONE, udid=None))
+    return tools
+
+
+def test_parse_idevice_id():
+    from piroam.sources.ios_wifi import parse_idevice_id
+    out = """[
+    UsbmuxdDevice {
+        connection_type: Usb,
+        udid: "00008140-0006109E1AE3001C",
+        device_id: 168,
+    },
+    UsbmuxdDevice {
+        connection_type: Network,
+        udid: "AAAA",
+        device_id: 3,
+    },
+]"""
+    assert parse_idevice_id(out) == [("00008140-0006109E1AE3001C", "Usb"), ("AAAA", "Network")]
+
+
+def test_idevice_reader_finds_usb_phone_and_clock(monkeypatch):
+    import asyncio
+    from piroam import clock
+    from piroam.sources import ios_wifi
+    with tempfile.TemporaryDirectory() as d:
+        _fake_idevice(monkeypatch, d, phone_offset=3600)
+        assert ios_wifi.phone_tool() == "idevice"
+        assert asyncio.run(ios_wifi.usb_iphone()) == ("UDID-1", "Lab phone")
+        got = asyncio.run(clock.iphone_time())
+        assert got is not None and abs(got - (_t.time() + 3600)) < 1.0
+
+
+def test_idevice_ignores_phone_over_wifi(monkeypatch):
+    import asyncio
+    from piroam.sources import ios_wifi
+    with tempfile.TemporaryDirectory() as d:
+        _fake_idevice(monkeypatch, d, conn="Network")
+        assert asyncio.run(ios_wifi.usb_iphone()) is None
+
+
+def test_idevice_log_lines_parse():
+    """idevice prints classic syslog lines; the parser reads them like pymobiledevice3's."""
+    from piroam.sources.ios_wifi import events_from_lines
+    line = ("Dec  6 18:35:25 Lab-phone wifid(WiFiPolicy)[32346] <Notice>: "
+            "__WiFiLQAMgrLogStats(TGN:Stationary): InfraUptime:523.6secs Channel: 132 Bandwidth: 40Mhz "
+            "Rssi: -67 {-73 -68} Cca: 75 (S:0 O:70 I:4) Snr: 28 BcnPer: 0.0% (0, 53.0%) TxFrames: 12 "
+            "TxReTrans: 0 TxFail: 0 TxRetryRatio: 0.0% TxPer: 0.0% RxFrames: 3 RxRetryRatio: 0.0% "
+            "TxRate: 458800 RxRate: 412900 FBRate: 275300 NoiseFloor: -93")
+    evs = [e for e in events_from_lines([(_t.time(), line)], full_log=True) if e.kind == "stats"]
+    assert evs and evs[0].rssi == -67 and evs[0].channel == 132

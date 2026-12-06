@@ -30,8 +30,18 @@ if [ ! -x .venv/bin/piroam ] || [ pyproject.toml -nt .venv/.piroam-ok ]; then
   echo "First run: setting up PiRoam in $(pwd)/.venv, this takes about a minute..."
   "$PY" -m venv .venv
   .venv/bin/python -m pip install -q --disable-pip-version-check --upgrade pip
-  .venv/bin/python -m pip install -q --disable-pip-version-check -e ".[ios]"
+  .venv/bin/python -m pip install -q --disable-pip-version-check -e .
   touch .venv/.piroam-ok
+fi
+
+# the iPhone reader: idevice (MIT, a small download, checked against its SHA-256),
+# or pymobiledevice3 when there is no idevice build for this computer or it is asked for
+case " $* " in *" --demo "*) NEED=none ;; *" pymobiledevice3 "*) NEED=pmd ;; *) NEED=any ;; esac
+if [ "$NEED" = pmd ] || { [ "$NEED" = any ] && ! sh deploy/get-idevice.sh .venv/bin; }; then
+  if [ ! -x .venv/bin/pymobiledevice3 ]; then
+    echo "Installing pymobiledevice3, this takes about a minute..."
+    .venv/bin/python -m pip install -q --disable-pip-version-check -e ".[ios]"
+  fi
 fi
 
 # no source given: read the plugged-in iPhone

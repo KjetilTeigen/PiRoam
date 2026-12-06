@@ -20,6 +20,11 @@ if [ ! -x "$PROJ/.venv/bin/piroam" ]; then
   [ -x "$PROJ/.venv/bin/pip" ] || $AS_USER python3 -m venv "$PROJ/.venv"
   $AS_USER "$PROJ/.venv/bin/pip" install -e "$PROJ[ios]"
 fi
+# idevice (MIT) reads the iPhone when its arm64 build is available; pymobiledevice3
+# above stays as the fallback. Checked against its SHA-256.
+apt-get install -y libavahi-client3 >/dev/null 2>&1 || true
+sudo -u wlanpi env HOME=/home/wlanpi https_proxy=${https_proxy:-} HTTPS_PROXY=${HTTPS_PROXY:-} \
+  sh "$PROJ/deploy/get-idevice.sh" "$PROJ/.venv/bin" || true
 
 # 2. systemd service (started from the front panel, not at boot)
 install -m 644 "$HERE/piroam.service" /etc/systemd/system/piroam.service

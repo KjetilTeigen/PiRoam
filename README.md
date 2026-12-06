@@ -57,8 +57,9 @@ itself sees:
 
 iOS gives apps no Wi-Fi RSSI and no roam events. The phone's unified log has
 them, though, and a computer the phone trusts can read that log over USB.
-PiRoam reads it with [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)
-and parses the Wi-Fi lines. No diagnostic profile is needed. Confirmed on
+PiRoam reads it with [idevice](https://github.com/jkcoxson/idevice) (MIT),
+or with [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) where
+there is no idevice build, and parses the Wi-Fi lines. No diagnostic profile is needed. Confirmed on
 iOS 27.3.
 
 | kind | every | fields |
@@ -154,11 +155,18 @@ plays a finished 18 minute demo walk.
 Other options: `--raw` also saves the whole device log next to the run.
 `--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam
 from setting the clock from the iPhone (see [Clock](#clock)).
+`--phone-tool idevice` or `--phone-tool pymobiledevice3` picks the reader
+(default: idevice when it is installed). `run.sh` downloads idevice's tools into
+`.venv/bin`, checked against their SHA-256, and installs pymobiledevice3 only
+when there is no idevice build for the computer. On the WLAN Pi (arm64)
+PiRoam builds idevice itself ([workflow](.github/workflows/idevice-arm64.yml));
+until that build is published the Pi uses pymobiledevice3.
 
 Prefer to set it up yourself:
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -e ".[ios]"
+python3 -m venv .venv && .venv/bin/pip install -e .
+sh deploy/get-idevice.sh .venv/bin  # the reader (or: .venv/bin/pip install -e ".[ios]")
 .venv/bin/piroam --wifi ios          # the plugged-in iPhone
 .venv/bin/piroam --demo              # made-up data, no phone needed
 ```
@@ -317,7 +325,8 @@ source libraries, installed separately:
 
 | library | license | used for |
 |---|---|---|
-| [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) | GPL-3.0-or-later | reading the iPhone log over USB |
+| [idevice](https://github.com/jkcoxson/idevice) | MIT | reading the iPhone log and clock over USB (default) |
+| [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) | GPL-3.0-or-later | the same, where there is no idevice build |
 | [FastAPI](https://github.com/fastapi/fastapi) | MIT | the web server |
 | [Uvicorn](https://github.com/encode/uvicorn) | BSD-3-Clause | running the server |
 | [python-multipart](https://github.com/Kludex/python-multipart) | Apache-2.0 | loading old copies of runs |

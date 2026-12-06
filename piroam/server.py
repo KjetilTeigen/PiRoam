@@ -158,6 +158,8 @@ def build_app(args) -> FastAPI:
             collector.add_source(mock_stream(args.interval))
             return
         if args.wifi:
+            from .sources import ios_wifi
+            ios_wifi.TOOL = getattr(args, "phone_tool", "auto")
             from .sources.ios_wifi import wifi_events
             collector.add_source(wifi_events(reader=args.wifi, raw=collector.write_raw))
             if args.wifi in ("auto", "ios") and getattr(args, "phone_clock", True):
@@ -271,7 +273,7 @@ def build_app(args) -> FastAPI:
         out = live_status(hub.recent(), collector.run_name, args.wifi)
         if args.wifi in ("auto", "ios"):
             from .sources.ios_wifi import PHONE
-            out["phone"] = {k: PHONE[k] for k in ("state", "name", "connection")}
+            out["phone"] = {k: PHONE[k] for k in ("state", "name", "connection", "tool")}
         out["time"] = now()
         out["clock"] = clock.info()
         return JSONResponse(out)
@@ -310,6 +312,8 @@ def main() -> None:
                    help="ios = connected iPhone (default); local = this Mac's own Wi-Fi")
     p.add_argument("--l4", help="URL to download for the active capacity test")
     p.add_argument("--raw", action="store_true", help="also save the full device log")
+    p.add_argument("--phone-tool", choices=["auto", "idevice", "pymobiledevice3"], default="auto",
+                   help="program that reads the iPhone: idevice when installed (auto), else pymobiledevice3")
     p.add_argument("--no-phone-clock", dest="phone_clock", action="store_false",
                    help="never set the clock from the plugged-in iPhone")
     p.add_argument("--interval", type=float, default=1.0)

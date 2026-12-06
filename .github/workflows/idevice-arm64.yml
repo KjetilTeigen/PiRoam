@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Build idevice's tools (https://github.com/jkcoxson/idevice, MIT) for arm64 Linux,
+# the WLAN Pi, and attach them to the PiRoam release "idevice-<tag>".
+# idevice publishes Linux tools for x86_64 only. Built on Debian bookworm so the
+# binaries run on WLAN Pi OS. Started by hand: Actions > idevice arm64 > Run workflow.
+name: idevice arm64
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: idevice release tag to build
+        default: v0.1.68
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    container: debian:bookworm
+    steps:
+      - name: Tools
+        run: |
+          apt-get update
+          apt-get install -y build-essential cmake pkg-config libavahi-client-dev libavahi-common-dev curl git ca-certificates zip
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+      - name: Source
+        run: git clone --depth 1 --branch "${{ inputs.tag }}" --recurse-submodules https://github.com/jkcoxson/idevice.git src
+      - name: Build
+        run: |
+          . "$HOME/.cargo/env"
+          cd src/tools && cargo build --release
+      - name: Package
+        run: |
+          T="${{ inputs.tag }}"
+          mkdir out && cd out
+          cp ../src/target/release/idevice-tools ../src/target/release/idevice_id .
+          strip idevice-tools idevice_id
+          cp ../src/LICENSE* . 2>/dev/null || true
+          printf 'idevice %s, built from https://github.com/jkcoxson/idevice (MIT) for arm64 Linux by PiRoam.\n' "$T" > README.txt
+          zip "../idevice-tools-linux-arm64-$T.zip" *
+          cd .. && sha256sum "idevice-tools-linux-arm64-$T.zip" > "idevice-tools-linux-arm64-$T.zip.sha256"
+          cat "idevice-tools-linux-arm64-$T.zip.sha256"
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apt-get install -y gh
+          T="${{ inputs.tag }}"
+          git config --global --add safe.directory "$PWD"
+          gh release view "idevice-$T" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "idevice-$T" -R "$GITHUB_REPOSITORY" --title "idevice $T for arm64 Linux" \
+              --notes "idevice's tools (MIT, https://github.com/jkcoxson/idevice) built for the WLAN Pi. Used by deploy/get-idevice.sh." --prerelease
+          gh release upload "idevice-$T" -R "$GITHUB_REPOSITORY" --clobber idevice-tools-linux-arm64-$T.zip idevice-tools-linux-arm64-$T.zip.sha256

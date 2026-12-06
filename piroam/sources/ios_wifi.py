@@ -565,9 +565,77 @@ def is_relevant(line: str, full_log: bool = True) -> bool:
     return any(tok in line for tok in _MARKERS)
 
 
+# ---------- the program that talks to the iPhone ----------
+# idevice (MIT, https://github.com/jkcoxson/idevice): one small program, used when
+# installed. pymobiledevice3 (GPL-3.0, Python): the fallback. Both read the same
+# syslog relay over usbmux, and the parser below takes either line format.
+TOOL = "auto"                 # auto | idevice | pymobiledevice3, set by the server (--phone-tool)
+
+
+def _next_to_python(name: str) -> Optional[str]:
+    import shutil
+    import sys
+    from pathlib import Path
+    exe = Path(sys.executable).with_name(name)       # installed in the same venv (run.sh, the Pi installer)
+    return str(exe) if exe.exists() else shutil.which(name)
+
+
+def idevice_tools() -> Optional[str]:
+    """Path of idevice's `idevice-tools` program, or None. PIROAM_IDEVICE overrides."""
+    import os
+    return os.environ.get("PIROAM_IDEVICE") or _next_to_python("idevice-tools")
+
+
+def phone_tool() -> Optional[str]:
+    """Which program reads the phone: "idevice", "pymobiledevice3" or None (neither installed)."""
+    if TOOL in ("auto", "idevice") and idevice_tools():
+        return "idevice"
+    if TOOL == "idevice":
+        return None
+    try:
+        import pymobiledevice3  # noqa: F401
+        return "pymobiledevice3"
+    except ImportError:
+        return None
+
+
+async def run_tool(*args: str, timeout: float = 5.0) -> tuple[int, str, float, float]:
+    """Run idevice-tools with args: (returncode, stdout, start, end)."""
+    import asyncio
+    import time
+    exe = idevice_tools()
+    if not exe:
+        return 127, "", 0.0, 0.0
+    a = time.time()
+    proc = await asyncio.create_subprocess_exec(exe, *args, stdout=asyncio.subprocess.PIPE,
+                                                stderr=asyncio.subprocess.DEVNULL)
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        await proc.wait()
+        return 124, "", a, time.time()
+    return proc.returncode or 0, out.decode("utf-8", "replace"), a, time.time()
+
+
+_IDEV_DEV = re.compile(r'connection_type:\s*(\w+),\s*udid:\s*"([^"]+)"')
+
+
+def parse_idevice_id(text: str) -> list[tuple[str, str]]:
+    """[(udid, connection type)] from `idevice_id` (idevice 0.1.x prints Rust debug output)."""
+    return [(udid, conn) for conn, udid in _IDEV_DEV.findall(text)]
+
+
+async def idevice_value(udid: str, key: str) -> tuple[Optional[str], float, float]:
+    """A lockdown value from the phone, as text, with the start and end time of the call."""
+    rc, out, a, b = await run_tool("--udid", udid, "lockdown", "get", key)
+    v = out.strip().strip('"')
+    return (v if rc == 0 and v else None), a, b
+
+
 # which iPhone the reader is on, for /api/status and the dashboard:
 # state = waiting (no iPhone on the USB cable) | connected; name = the phone's own name
-PHONE: dict = {"state": "waiting", "name": None, "udid": None, "connection": None}
+PHONE: dict = {"state": "waiting", "name": None, "udid": None, "connection": None, "tool": None}
 
 
 async def usb_iphone() -> Optional[tuple[str, Optional[str]]]:
@@ -576,6 +644,20 @@ async def usb_iphone() -> Optional[tuple[str, Optional[str]]]:
     out on purpose: that link drops after a few seconds and its data looks like
     a phone that stopped."""
     import inspect
+    if phone_tool() == "idevice":
+        idev_id = str(__import__("pathlib").Path(idevice_tools()).with_name("idevice_id"))
+        import asyncio
+        try:
+            proc = await asyncio.create_subprocess_exec(idev_id, stdout=asyncio.subprocess.PIPE,
+                                                        stderr=asyncio.subprocess.DEVNULL)
+            out, _ = await asyncio.wait_for(proc.communicate(), 5)
+        except (OSError, asyncio.TimeoutError):
+            return None
+        usb = [u for u, conn in parse_idevice_id(out.decode("utf-8", "replace")) if conn.lower() == "usb"]
+        if not usb:
+            return None
+        name, _, _ = await idevice_value(usb[0], "DeviceName")
+        return usb[0], name
     try:
         from pymobiledevice3 import usbmux
         from pymobiledevice3.lockdown import create_using_usbmux
@@ -613,7 +695,7 @@ STOPPING = False
 
 
 async def pymobiledevice_lines(process: Optional[str] = None) -> AsyncIterator[tuple[float, str]]:
-    """Any OS: stream the connected iPhone's syslog via the pymobiledevice3 CLI.
+    """Any OS: stream the iPhone's syslog over USB with idevice or pymobiledevice3.
 
     process=None captures the WHOLE device log (so nothing roam-relevant is
     missed, wherever it is logged); pass a name to narrow with `-m` if the Mac
@@ -622,20 +704,18 @@ async def pymobiledevice_lines(process: Optional[str] = None) -> AsyncIterator[t
     Shelling out to the CLI keeps this stable across pymobiledevice3 versions.
     """
     import asyncio
-    import shutil
-    import sys
-    from pathlib import Path
-    # prefer the CLI installed next to this interpreter (venv not activated)
-    exe = Path(sys.executable).with_name("pymobiledevice3")
-    cli = str(exe) if exe.exists() else shutil.which("pymobiledevice3")
-    if not cli:
-        raise RuntimeError("pymobiledevice3 not found: pip install -e '.[ios]'")
+    tool = phone_tool()
+    if tool is None:
+        raise RuntimeError("no program to read the iPhone: install idevice (run.sh does it) "
+                           "or pymobiledevice3 (pip install -e '.[ios]')")
+    cli = idevice_tools() if tool == "idevice" else _next_to_python("pymobiledevice3")
+    log.info("reading the iPhone with %s (%s)", tool, cli)
     waited = False
     while True:
         # only a phone on the USB cable (see usb_iphone); wait for one
         found = await usb_iphone()
         if not found:
-            PHONE.update(state="waiting", name=None, udid=None, connection=None)
+            PHONE.update(state="waiting", name=None, udid=None, connection=None, tool=tool)
             if not waited:
                 log.info("waiting for an iPhone on the USB cable (plug it in, unlock it, tap Trust)")
                 waited = True
@@ -645,10 +725,13 @@ async def pymobiledevice_lines(process: Optional[str] = None) -> AsyncIterator[t
             continue
         waited = False
         udid, name = found
-        PHONE.update(state="connected", name=name, udid=udid, connection="USB")
-        cmd = [cli, "syslog", "live", "--udid", udid]
-        if process:
-            cmd += ["-m", process]
+        PHONE.update(state="connected", name=name, udid=udid, connection="USB", tool=tool)
+        if tool == "idevice":
+            cmd = [cli, "--udid", udid, "syslog_relay"]
+        else:
+            cmd = [cli, "syslog", "live", "--udid", udid]
+            if process:
+                cmd += ["-m", process]
         # big line limit: some device log lines are long and the default 64 KiB
         # limit would abort the whole stream
         proc = await asyncio.create_subprocess_exec(
@@ -665,13 +748,12 @@ async def pymobiledevice_lines(process: Optional[str] = None) -> AsyncIterator[t
             if proc.returncode is None:
                 proc.kill()
         await proc.wait()
-        PHONE.update(state="waiting", name=None, udid=None, connection=None)
+        PHONE.update(state="waiting", name=None, udid=None, connection=None, tool=tool)
         if STOPPING:
             return
         # phone unplugged / locked out: keep retrying so a recording survives a cable wiggle
-        log.warning("iPhone syslog stream ended (rc=%s): is the phone plugged in and "
-                    "trusted? Check with `pymobiledevice3 usbmux list`. Retrying in 3 s",
-                    proc.returncode)
+        log.warning("iPhone log stream ended (rc=%s): is the phone plugged in, unlocked "
+                    "and trusted? Retrying in 3 s", proc.returncode)
         await asyncio.sleep(3)
         if STOPPING:
             return

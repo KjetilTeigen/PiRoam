@@ -26,6 +26,18 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 
+# Linux: Python's venv module and usbmuxd (it talks to the iPhone) come as packages
+if [ "$(uname -s)" = Linux ]; then
+  MISSING=""
+  "$PY" -c "import ensurepip, venv" 2>/dev/null || MISSING="$MISSING python3-venv"
+  case " $* " in *" --demo "*) ;; *) command -v usbmuxd >/dev/null 2>&1 || [ -S /var/run/usbmuxd ] || MISSING="$MISSING usbmuxd" ;; esac
+  if [ -n "$MISSING" ]; then
+    echo "PiRoam needs:$MISSING"
+    echo "Install with:  sudo apt install$MISSING   then run ./run.sh again."
+    exit 1
+  fi
+fi
+
 if [ ! -x .venv/bin/piroam ] || [ pyproject.toml -nt .venv/.piroam-ok ]; then
   echo "First run: setting up PiRoam in $(pwd)/.venv, this takes about a minute..."
   "$PY" -m venv .venv

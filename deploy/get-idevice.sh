@@ -25,8 +25,12 @@ case "$(uname -s)/$(uname -m)" in
   *) echo "idevice: no build for $(uname -s) $(uname -m), using pymobiledevice3"; exit 1 ;;
 esac
 
+# the tools must start here: the Linux build needs glibc 2.38 (Ubuntu 24.04 or newer)
+runs() { "$DEST/idevice-tools" --version >/dev/null 2>&1 && "$DEST/idevice_id" --version >/dev/null 2>&1; }
 if [ -x "$DEST/idevice-tools" ] && [ -x "$DEST/idevice_id" ] && [ "$(cat "$DEST/.idevice-version" 2>/dev/null)" = "$TAG" ]; then
-  exit 0
+  if runs; then exit 0; fi
+  rm -f "$DEST/idevice-tools" "$DEST/idevice_id" "$DEST/.idevice-version"
+  echo "idevice does not start on this computer (too old a Linux?), using pymobiledevice3"; exit 1
 fi
 
 TMP=$(mktemp -d)
@@ -47,5 +51,9 @@ python3 -m zipfile -e "$TMP/idevice.zip" "$TMP/x"
 for f in idevice-tools idevice_id; do
   install -m 755 "$TMP/x/$f" "$DEST/$f"
 done
+if ! runs; then
+  rm -f "$DEST/idevice-tools" "$DEST/idevice_id"
+  echo "idevice does not start on this computer (too old a Linux?), using pymobiledevice3"; exit 1
+fi
 echo "$TAG" > "$DEST/.idevice-version"
 echo "idevice $TAG installed in $DEST (MIT, https://github.com/jkcoxson/idevice)"

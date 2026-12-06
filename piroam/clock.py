@@ -95,7 +95,7 @@ async def iphone_time() -> Optional[float]:
         return None
     ld = None
     try:
-        ld = await _maybe(create_using_usbmux(autopair=False))
+        ld = await _maybe(create_using_usbmux(autopair=False, connection_type="USB"))
         a = time.time()
         v = await _maybe(ld.get_value(key="TimeIntervalSince1970"))
         b = time.time()

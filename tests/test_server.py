@@ -123,8 +123,9 @@ def _fake_pmd(monkeypatch, phone_ts, asynchronous):
         def close(self):
             Lockdown.closed = True
 
-    def create_using_usbmux(autopair=True):
+    def create_using_usbmux(autopair=True, **kw):
         assert autopair is False                     # never pops a Trust dialog by itself
+        assert kw.get("connection_type") == "USB"    # never a phone reached over Wi-Fi
         if asynchronous:
             async def a():
                 return Lockdown()
@@ -153,7 +154,7 @@ def test_iphone_time_no_phone(monkeypatch):
     import asyncio
     from piroam import clock
 
-    def boom(autopair=True):
+    def boom(autopair=True, **kw):
         raise ConnectionError("no device")
     _fake_pmd(monkeypatch, _t.time, False)
     sys.modules["pymobiledevice3.lockdown"].create_using_usbmux = boom
@@ -216,3 +217,23 @@ def test_no_phone_clock_flag(monkeypatch):
             c.get("/api/status")
             _t.sleep(0.1)
     assert not called
+
+
+def test_usb_iphone_ignores_phone_over_wifi(monkeypatch):
+    """A phone the computer reaches only over Wi-Fi is not read: that link drops
+    after a few seconds. Only a phone on the USB cable counts."""
+    import asyncio
+    import types
+    from piroam.sources import ios_wifi
+    Lockdown = _fake_pmd(monkeypatch, _t.time, False)
+    Lockdown.get_value = lambda self, key: "Test phone" if key == "DeviceName" else _t.time()
+    devices = []
+    mux = types.ModuleType("pymobiledevice3.usbmux")
+    mux.list_devices = lambda: devices
+    monkeypatch.setitem(sys.modules, "pymobiledevice3.usbmux", mux)
+    sys.modules["pymobiledevice3"].usbmux = mux
+
+    devices[:] = [types.SimpleNamespace(serial="NET1", connection_type="Network", is_usb=False)]
+    assert asyncio.run(ios_wifi.usb_iphone()) is None
+    devices.append(types.SimpleNamespace(serial="USB1", connection_type="USB", is_usb=True))
+    assert asyncio.run(ios_wifi.usb_iphone()) == ("USB1", "Test phone")

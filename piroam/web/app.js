@@ -867,6 +867,26 @@ async function checkClock() {
   } catch (e) { /* offline: try again on the next load */ }
 }
 
+// ---------- which iPhone the Pi is reading (only one on the USB cable counts) ----------
+async function checkPhone() {
+  const el = $("phone");
+  try {
+    const s = await fetch("/api/status").then(r => r.json());
+    const p = s.phone;
+    if (!p || replaying) { el.hidden = true; return; }
+    el.hidden = false;
+    if (p.state === "connected") {
+      el.textContent = `${p.name || "iPhone"} on USB`;
+      el.title = "PiRoam is reading this iPhone's Wi-Fi log over the USB cable";
+      el.classList.remove("warn");
+    } else {
+      el.textContent = "no iPhone on USB";
+      el.title = "Plug the iPhone into a USB port, unlock it and tap Trust";
+      el.classList.add("warn");
+    }
+  } catch (e) { el.hidden = true; }
+}
+
 function connect() {
   const ws = new WebSocket(`ws://${location.host}/ws`);
   ws.onopen = () => { $("dot").classList.add("on"); if (!replaying) $("conn").textContent = "live"; };
@@ -913,3 +933,4 @@ window.addEventListener("load", fromHash);
 window.addEventListener("hashchange", fromHash);
 { const m = sessionStorage.getItem("pr.clockmsg"); if (m) { sessionStorage.removeItem("pr.clockmsg"); setTimeout(() => toast(m), 300); } }
 checkClock();
+checkPhone(); setInterval(checkPhone, 3000);

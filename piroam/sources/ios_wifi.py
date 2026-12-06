@@ -565,6 +565,47 @@ def is_relevant(line: str, full_log: bool = True) -> bool:
     return any(tok in line for tok in _MARKERS)
 
 
+# which iPhone the reader is on, for /api/status and the dashboard:
+# state = waiting (no iPhone on the USB cable) | connected; name = the phone's own name
+PHONE: dict = {"state": "waiting", "name": None, "udid": None, "connection": None}
+
+
+async def usb_iphone() -> Optional[tuple[str, Optional[str]]]:
+    """(udid, name) of an iPhone on the USB cable, or None. A phone the Mac can
+    only reach over Wi-Fi (Finder's "show this iPhone when on Wi-Fi") is left
+    out on purpose: that link drops after a few seconds and its data looks like
+    a phone that stopped."""
+    import inspect
+    try:
+        from pymobiledevice3 import usbmux
+        from pymobiledevice3.lockdown import create_using_usbmux
+    except ImportError:
+        return None
+
+    async def maybe(x):
+        return (await x) if inspect.isawaitable(x) else x
+    try:
+        devs = [d for d in await maybe(usbmux.list_devices()) if getattr(d, "is_usb", d.connection_type == "USB")]
+    except Exception:
+        return None
+    if not devs:
+        return None
+    udid, name, ld = devs[0].serial, None, None
+    try:
+        ld = await maybe(create_using_usbmux(serial=udid, autopair=False, connection_type="USB"))
+        name = await maybe(ld.get_value(key="DeviceName"))
+    except Exception:
+        pass                                   # not trusted yet: the log reader will say so
+    finally:
+        close = getattr(ld, "close", None)
+        if close:
+            try:
+                await maybe(close())
+            except Exception:
+                pass
+    return udid, name
+
+
 # set by the server when it is asked to stop, so a reader whose child was killed
 # by the same stop signal does not start a fresh child (that one would never get
 # a signal and would hold up the shutdown, e.g. systemd waits 90 s for it)
@@ -589,17 +630,32 @@ async def pymobiledevice_lines(process: Optional[str] = None) -> AsyncIterator[t
     cli = str(exe) if exe.exists() else shutil.which("pymobiledevice3")
     if not cli:
         raise RuntimeError("pymobiledevice3 not found: pip install -e '.[ios]'")
-    cmd = [cli, "syslog", "live"]
-    if process:
-        cmd += ["-m", process]
+    waited = False
     while True:
+        # only a phone on the USB cable (see usb_iphone); wait for one
+        found = await usb_iphone()
+        if not found:
+            PHONE.update(state="waiting", name=None, udid=None, connection=None)
+            if not waited:
+                log.info("waiting for an iPhone on the USB cable (plug it in, unlock it, tap Trust)")
+                waited = True
+            if STOPPING:
+                return
+            await asyncio.sleep(2)
+            continue
+        waited = False
+        udid, name = found
+        PHONE.update(state="connected", name=name, udid=udid, connection="USB")
+        cmd = [cli, "syslog", "live", "--udid", udid]
+        if process:
+            cmd += ["-m", process]
         # big line limit: some device log lines are long and the default 64 KiB
         # limit would abort the whole stream
         proc = await asyncio.create_subprocess_exec(
             *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
             limit=1 << 20)
         assert proc.stdout
-        log.info("iPhone syslog stream started (%s)", " ".join(cmd))
+        log.info("reading %s over USB (%s)", name or "the iPhone", " ".join(cmd))
         try:
             async for raw in proc.stdout:
                 line = _ANSI.sub("", raw.decode("utf-8", "replace")).strip()
@@ -609,6 +665,7 @@ async def pymobiledevice_lines(process: Optional[str] = None) -> AsyncIterator[t
             if proc.returncode is None:
                 proc.kill()
         await proc.wait()
+        PHONE.update(state="waiting", name=None, udid=None, connection=None)
         if STOPPING:
             return
         # phone unplugged / locked out: keep retrying so a recording survives a cable wiggle

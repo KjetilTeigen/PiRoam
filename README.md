@@ -131,7 +131,9 @@ cd piroam
 ./run.sh
 ```
 
-1. Plug in the iPhone, unlock it and tap **Trust** if it asks.
+1. Plug in the iPhone, unlock it and tap **Trust** if it asks. PiRoam reads only
+   a phone on the USB cable, never one the Mac reaches over Wi-Fi. The top right
+   of the dashboard shows which phone it is reading, or "no iPhone on USB".
 2. `./run.sh` sets itself up the first time (about a minute, it needs internet
    once) and opens the dashboard in your browser.
 3. Walk around with the phone. Stop with Ctrl+C. Runs are saved in `runs/`.

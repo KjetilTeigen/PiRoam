@@ -269,6 +269,9 @@ def build_app(args) -> FastAPI:
     async def status():
         from . import clock
         out = live_status(hub.recent(), collector.run_name, args.wifi)
+        if args.wifi in ("auto", "ios"):
+            from .sources.ios_wifi import PHONE
+            out["phone"] = {k: PHONE[k] for k in ("state", "name", "connection")}
         out["time"] = now()
         out["clock"] = clock.info()
         return JSONResponse(out)

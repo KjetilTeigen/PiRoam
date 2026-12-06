@@ -165,3 +165,6 @@ body.has-full{overflow:hidden}
 @media (max-width:700px){ .zhint{display:none} #run-name{min-width:0;flex:1} .zoombar .pill{display:none} }
 /* a long run name in the header is cut with ... on a phone, never off the screen */
 @media (max-width:700px){ .run{min-width:0;margin-left:auto} #conn{display:inline-block;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle} }
+/* the iPhone being read: amber while no phone is on the USB cable */
+#phone.warn{color:#d29922;border-color:#d29922}
+@media (max-width:700px){ #phone{display:inline-block;max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle} #phone[hidden]{display:none} }

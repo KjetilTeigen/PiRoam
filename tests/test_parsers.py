@@ -206,3 +206,11 @@ if __name__ == "__main__":
             traceback.print_exc()
     print(f"\n{passed}/{len(fns)} passed")
     sys.exit(0 if passed == len(fns) else 1)
+
+
+def test_switched_off_antenna_is_no_reading():
+    # power save: iOS writes 0 for the receive chain it switched off; that is not 0 dBm
+    (e,) = parse_message(STATS.replace("{-56 -73}", "{-56 0}"))
+    assert e.extra["chains"] == [-56, None]
+    (e,) = parse_message(STATS)
+    assert e.extra["chains"] == [-56, -73]

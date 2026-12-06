@@ -23,8 +23,8 @@ const METRICS = {
   rssi:      { label: "RSSI", unit: "dBm", color: "#58a6ff", kind: "stats", get: (d) => d.rssi },
   snr:       { label: "SNR", unit: "dB", color: "#3fb950", kind: "stats", get: (d) => d.snr },
   noise:     { label: "Noise", unit: "dBm", color: "#8b949e", kind: "stats", get: (d, x) => x.noise },
-  chain0:    { label: "RSSI ant 0", unit: "dBm", color: "#a5d6ff", kind: "stats", get: (d, x) => x.chains?.[0] },
-  chain1:    { label: "RSSI ant 1", unit: "dBm", color: "#388bfd", kind: "stats", get: (d, x) => x.chains?.[1] },
+  chain0:    { label: "RSSI ant 0", unit: "dBm", color: "#a5d6ff", kind: "stats", get: (d, x) => chainV(x, 0) },
+  chain1:    { label: "RSSI ant 1", unit: "dBm", color: "#388bfd", kind: "stats", get: (d, x) => chainV(x, 1) },
   cca:       { label: "CCA", unit: "%", color: "#d29922", kind: "stats", get: (d) => d.cca },
   cca_self:  { label: "CCA self", unit: "%", color: "#e3b341", kind: "stats", get: (d, x) => x.cca_self },
   cca_other: { label: "CCA other", unit: "%", color: "#f0883e", kind: "stats", get: (d, x) => x.cca_other },
@@ -57,6 +57,10 @@ const push = (arr, t, v) => {
   // live: keep 2 h; a replay keeps the whole run
   if (!replaying) while (arr.length && arr[0][0] < t - KEEP_S) arr.shift();
 };
+// per-antenna RSSI: iOS writes 0 for a receive chain that is switched off (power save, one
+// spatial stream); that is no reading, not 0 dBm. Older runs still have the 0s.
+function chainV(x, i) { const v = x.chains?.[i]; return v == null || v >= 0 ? null : v; }
+const chainsTxt = (x) => `${x.chains.map(v => v == null || v >= 0 ? "off" : v).join(" / ")} dBm`;
 function ingestMetrics(env) {
   const d = env.data, x = d.extra || {};
   for (const [k, m] of Object.entries(METRICS)) if (m.kind === env.kind) push(S[k], env.ts, m.get(d, x));
@@ -191,7 +195,7 @@ function grid(ctx, w, h, lo, hi, step, unit, t0, t1) {
   ctx.strokeStyle = getColor("--line"); ctx.fillStyle = getColor("--mut"); ctx.lineWidth = 1; ctx.font = "10px sans-serif";
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
     const y = ph - ((v - lo) / (hi - lo)) * ph;
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillText(v + unit, 2, y - 2);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.fillText(v + unit, 2, y < 12 ? y + 11 : y - 2);
   }
   // time axis: ~5 ticks on round seconds / minutes
   const span = t1 - t0;
@@ -214,8 +218,9 @@ function scaleFor(unit, keys, t0, t1 = Infinity) {
   if (!u.auto) return { unit, lo: u.lo, hi: u.hi, step: niceStep(u.hi - u.lo) };
   let m = u.min;
   for (const k of keys) for (let i = lowerIdx(S[k], t0); i < S[k].length && S[k][i][0] <= t1; i++) if (S[k][i][1] > m) m = S[k][i][1];
-  const step = niceStep(m * 1.1);
-  return { unit, lo: u.lo, hi: Math.ceil((m * 1.1) / step) * step, step };
+  const step = niceStep(m * 1.1), hi = Math.ceil((m * 1.1) / step) * step;
+  if (unit === "%" && hi > 100 && m <= 100) return { unit, lo: u.lo, hi: 100, step: 25 };   // a percentage tops out at 100
+  return { unit, lo: u.lo, hi, step };
 }
 // right-hand axis labels (second unit on a chart); the left axis draws through grid()
 function rightAxis(ctx, w, h, a) {
@@ -223,7 +228,7 @@ function rightAxis(ctx, w, h, a) {
   ctx.fillStyle = getColor("--mut"); ctx.font = "10px sans-serif"; ctx.textAlign = "right";
   for (let v = Math.ceil(a.lo / a.step) * a.step; v <= a.hi; v += a.step) {
     const y = ph - ((v - a.lo) / (a.hi - a.lo)) * ph;
-    ctx.fillText(+v.toFixed(1) + a.unit, w - 2, y - 2);
+    ctx.fillText(+v.toFixed(1) + a.unit, w - 2, y < 12 ? y + 11 : y - 2);
   }
   ctx.textAlign = "left";
 }
@@ -762,7 +767,7 @@ function onWifi(env) {
   const d = env.data, x = d.extra || {}, k = env.kind;
   // link-quality samples (not neighbour / candidate RSSI)
   if (k === "stats") {
-    set("t-rssi", d.rssi); set("t-chains", x.chains ? `${x.chains.join(" / ")} dBm` : "dBm");
+    set("t-rssi", d.rssi); set("t-chains", x.chains ? chainsTxt(x) : "dBm");
     set("t-snr", d.snr); set("t-noise", x.noise != null ? `noise ${x.noise}` : "");
     set("t-cca", d.cca); set("t-cca-sio", x.cca_self != null ? `self ${x.cca_self} other ${x.cca_other} intf ${x.cca_intf}` : "");
     set("t-bcn", x.bcn_per ?? "-"); set("t-retry", x.tx_retry_ratio != null ? `tx retry ${x.tx_retry_ratio}%  rx ${x.rx_retry_ratio}%` : "");
@@ -771,7 +776,7 @@ function onWifi(env) {
     if (d.ssid) set("t-ssid", d.ssid);
     curBand = `${d.band}G ch${d.channel}/${d.width_mhz}`; set("t-wband", curBand);
   } else if (k === "rssi") {
-    set("t-rssi", d.rssi); if (x.chains) set("t-chains", `${x.chains.join(" / ")} dBm`);
+    set("t-rssi", d.rssi); if (x.chains) set("t-chains", chainsTxt(x));
     if (d.snr != null) set("t-snr", d.snr);
     if (d.band) { curBand = `${d.band}G ch${d.channel}/${d.width_mhz}`; set("t-wband", curBand); }
   } else if (k === "lqa") {

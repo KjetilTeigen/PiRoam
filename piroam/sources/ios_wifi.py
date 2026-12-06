@@ -316,7 +316,7 @@ def parse_message(msg: str, ts: Optional[float] = None) -> list[WifiEvent]:
         rssi, noise, snr, c0, c1 = m.groups()
         ex = {"noise": int(noise)}
         if c0 is not None:
-            ex["chains"] = [int(c0), int(c1)]
+            ex["chains"] = _chains(c0, c1)
         out.append(WifiEvent(ts=ts, kind="rssi", rssi=int(rssi), snr=int(snr), extra=ex))
 
     m = RE_JOIN.search(msg)
@@ -383,6 +383,12 @@ def _num(s: str):
     return float(s) if "." in s else int(s)
 
 
+def _chains(*vals):
+    """Per-antenna RSSI. iOS writes 0 for a receive chain that is switched off
+    (power save, one spatial stream): that is no reading, so None, not 0 dBm."""
+    return [int(v) if int(v) < 0 else None for v in vals]
+
+
 def _parse_stats(ts: float, ssid: str, motion: str, msg: str) -> WifiEvent:
     """The 5-second link summary: the richest per-sample line on iOS 27."""
     ex: dict = {"motion": motion.lower()}
@@ -391,7 +397,7 @@ def _parse_stats(ts: float, ssid: str, motion: str, msg: str) -> WifiEvent:
         if not m:
             continue
         if k == "chains":
-            ex[k] = [int(m.group(1)), int(m.group(2))]
+            ex[k] = _chains(m.group(1), m.group(2))
         elif k == "cca_sio":
             ex["cca_self"], ex["cca_other"], ex["cca_intf"] = (int(g) for g in m.groups())
         elif k in ("fg_app", "band"):

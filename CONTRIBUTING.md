@@ -21,7 +21,7 @@ log line or an idea.
 2. Set up and run the tests:
 
    ```bash
-   python3.12 -m venv .venv && .venv/bin/pip install -e ".[ios,dev]"
+   python3 -m venv .venv && .venv/bin/pip install -e ".[ios,dev]"
    .venv/bin/python -m pytest
    ```
 

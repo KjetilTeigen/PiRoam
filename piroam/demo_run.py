@@ -7,10 +7,10 @@ so the file is safe to share. It fills every metric PiRoam shows: RSSI per
 antenna, noise, SNR, CCA self / other / interference, beacon loss, retries,
 Tx PER, PHY rates, latency, link scores, roams with candidates and timing, a
 join and a link drop. Used for the README pictures and for trying the
-dashboard without a phone:
+dashboard without a phone: `piroam --demo` writes it into the runs folder
+(Runs > demo_office_walk > Replay), or
 
-    python tools/make_demo_run.py runs/demo_office_walk.jsonl
-    piroam --runs-dir runs        # then Runs > demo_office_walk > Replay
+    python -m piroam.demo_run runs/demo_office_walk.jsonl
 """
 from __future__ import annotations
 
@@ -99,7 +99,10 @@ def roam(t: float, src: str, dst: str, from_rssi: int, to_rssi: int, reason: str
         bssid=tb)
 
 
-def main(path: str) -> None:
+def write(path: str) -> int:
+    """Write the demo run to path; returns the number of records."""
+    out.clear()
+    rnd.seed(7)
     t = join(T0, WALK[0][0], WALK[0][2])
     prev, dropped = None, False
     for ap, dur, r0, r1, busy, intf, motion in WALK:
@@ -154,8 +157,9 @@ def main(path: str) -> None:
         fh.write(json.dumps({"meta": {"name": "demo_office_walk", "t0": T0}}) + "\n")
         for e in out:
             fh.write(json.dumps(e) + "\n")
-    print(f"{path}: {len(out)} records, {sum(e['kind'] == 'roam_done' for e in out)} roams")
+    return len(out)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else "runs/demo_office_walk.jsonl")
+    p = sys.argv[1] if len(sys.argv) > 1 else "runs/demo_office_walk.jsonl"
+    print(f"{p}: {write(p)} records")

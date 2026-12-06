@@ -149,6 +149,11 @@ def build_app(args) -> FastAPI:
     async def _start_sources():
         collector.start_run(args.name)
         if args.demo:
+            # a finished 18 minute walk to replay and explore, next to the live made-up stream
+            demo = runs_dir / "demo_office_walk.jsonl"
+            if not demo.exists():
+                from . import demo_run
+                demo_run.write(str(demo))
             from .sources.mock import mock_stream
             collector.add_source(mock_stream(args.interval))
             return
@@ -240,7 +245,7 @@ def build_app(args) -> FastAPI:
         return {"ok": True}
 
     @app.post("/api/run/start")
-    async def run_start(name: str | None = None):
+    async def run_start(name: Optional[str] = None):
         path = collector.start_run(safe_name(name) if name else None)
         return {"path": path, "run": collector.run_name}
 

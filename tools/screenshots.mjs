@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // PiRoam, Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors. See LICENSE.
 // Retake the README pictures (needs Google Chrome and Node 22+):
-//   python tools/make_demo_run.py /tmp/demo/demo_office_walk.jsonl
+//   python -m piroam.demo_run /tmp/demo/demo_office_walk.jsonl
 //   piroam --runs-dir /tmp/demo --port 8097    (then stop its recording in Runs, or delete the empty run)
 //   node tools/screenshots.mjs docs/images
 import { spawn } from "node:child_process";

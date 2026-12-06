@@ -1,8 +1,8 @@
 # PiRoam
 
-**Watch an iPhone roam, live, from a WLAN Pi.**
+**Watch an iPhone roam, live, from a WLAN Pi or a Mac.**
 
-Plug an iPhone into a WLAN Pi (or a Mac). PiRoam reads the phone's own Wi-Fi
+Plug an iPhone into a WLAN Pi or a MacBook. PiRoam reads the phone's own Wi-Fi
 log over the USB cable and shows it in a browser:
 
 - Grafana-style charts of RSSI, SNR, noise, channel busy, retries, beacon loss,
@@ -15,7 +15,7 @@ Every recording is saved, so you can replay it, explore it and download it later
 ![PiRoam Live view: tiles, six charts and the roam timeline of an 18 minute walk](docs/images/live.png)
 
 <sub>All pictures here use made-up data from
-[tools/make_demo_run.py](tools/make_demo_run.py): an invented office with five
+[piroam/demo_run.py](piroam/demo_run.py): an invented office with five
 APs on 2.4, 5 and 6 GHz.</sub>
 
 There is no app to install on the phone, no cloud and no account. All the source
@@ -121,18 +121,45 @@ Something wrong? `sudo sh deploy/wlanpi/doctor.sh` checks every part, and
    - from your phone over Bluetooth pairing (PAN): `http://198.18.43.1:8080`.
 4. Walk. When you are done, choose **Stop** on the front panel. The run is saved.
 
-## Run it on a Mac or Linux PC
+## Try it on a Mac, right now
+
+No installer, no app, no account. On a Mac with an iPhone and a cable:
 
 ```bash
-python3.12 -m venv .venv && .venv/bin/pip install -e ".[ios]"
+git clone https://github.com/KjetilTeigen/piroam.git
+cd piroam
+./run.sh
+```
+
+1. Plug in the iPhone, unlock it and tap **Trust** if it asks.
+2. `./run.sh` sets itself up the first time (about a minute, it needs internet
+   once) and opens the dashboard in your browser.
+3. Walk around with the phone. Stop with Ctrl+C. Runs are saved in `runs/`.
+
+No iPhone at hand? `./run.sh --demo` shows made-up data, and **Runs > Replay**
+plays a finished 18 minute demo walk.
+
+- **What it needs:** Python 3.9 or newer, which macOS has. If the Mac asks to
+  install the command line tools, say yes (or run `xcode-select --install`).
+- **What it touches:** nothing outside the folder. Everything goes in `.venv`
+  and `runs/` inside it. Delete the folder to remove PiRoam.
+- **Options:** any `piroam` option works, for example `./run.sh --port 8090`.
+  If port 8080 is taken, `run.sh` picks the next free one.
+- **No git?** Download the ZIP from the green **Code** button on GitHub, unzip
+  it and run `sh run.sh` in that folder.
+- **Linux PC:** the same, with `usbmuxd` installed (`sudo apt install usbmuxd`).
+
+Other options: `--raw` also saves the whole device log next to the run.
+`--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam
+from setting the clock from the iPhone (see [Clock](#clock)).
+
+Prefer to set it up yourself:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[ios]"
 .venv/bin/piroam --wifi ios          # the plugged-in iPhone
 .venv/bin/piroam --demo              # made-up data, no phone needed
 ```
-
-Then open http://localhost:8080. On Linux, `usbmuxd` must be installed
-(`sudo apt install usbmuxd`). `--raw` also saves the whole device log next to
-the run. `--l4 <url>` adds a repeating download test. `--no-phone-clock` stops
-PiRoam from setting the clock from the iPhone (see [Clock](#clock)).
 
 ## Dashboard
 
@@ -234,8 +261,8 @@ How it is set:
 - The dashboard is plain HTML, CSS and JavaScript with no libraries, in
   [piroam/web](piroam/web).
 - The WLAN Pi front panel parts are in [deploy/wlanpi](deploy/wlanpi).
-- `python tools/make_demo_run.py runs/demo_office_walk.jsonl` writes the made-up
-  demo run, to try the dashboard without a phone (Runs > Replay).
+- `piroam --demo` writes the made-up demo run into the runs folder, to try the
+  dashboard without a phone (Runs > Replay).
   [tools/screenshots.mjs](tools/screenshots.mjs) retakes the README pictures.
 
 ## Free forever

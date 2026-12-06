@@ -5,7 +5,7 @@ description = "Watch an iPhone roam, live: the iPhone Wi-Fi log over USB, Grafan
 license = "AGPL-3.0-only"
 authors = [{ name = "Kjetil Teigen Hansen (TeigenRF)" }]
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.9"
 dependencies = [
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",

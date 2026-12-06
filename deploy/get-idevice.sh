@@ -33,14 +33,22 @@ if [ -x "$DEST/idevice-tools" ] && [ -x "$DEST/idevice_id" ] && [ "$(cat "$DEST/
   echo "idevice does not start on this computer (too old a Linux?), using pymobiledevice3"; exit 1
 fi
 
+# download with curl, wget or Python (a fresh Ubuntu has no curl)
+fetch() {   # url file
+  if command -v curl >/dev/null 2>&1; then curl -fsSL --retry 2 -o "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then wget -q -O "$2" "$1"
+  else python3 -c 'import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], sys.argv[2])' "$1" "$2" 2>/dev/null
+  fi
+}
+
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-if ! curl -fsSL --retry 2 -o "$TMP/idevice.zip" "$URL"; then
+if ! fetch "$URL" "$TMP/idevice.zip"; then
   echo "idevice: download failed ($URL), using pymobiledevice3"; exit 1
 fi
 if [ -z "$SUM" ]; then
   # the arm64 build carries its checksum next to it
-  SUM=$(curl -fsSL "$URL.sha256" 2>/dev/null | cut -d' ' -f1) || true
+  fetch "$URL.sha256" "$TMP/sum" && SUM=$(cut -d' ' -f1 < "$TMP/sum") || true
 fi
 GOT=$( (shasum -a 256 "$TMP/idevice.zip" 2>/dev/null || sha256sum "$TMP/idevice.zip") | cut -d' ' -f1)
 if [ -z "$SUM" ] || [ "$GOT" != "$SUM" ]; then

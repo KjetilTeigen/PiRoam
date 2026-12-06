@@ -1,8 +1,8 @@
 # PiRoam
 
-**Watch an iPhone roam, live, from a WLAN Pi or a Mac.**
+**Watch an iPhone roam, live, from a WLAN Pi, a Mac or a Linux PC.**
 
-Plug an iPhone into a WLAN Pi or a MacBook. PiRoam reads the phone's own Wi-Fi
+Plug an iPhone into a WLAN Pi, a MacBook or a Linux PC. PiRoam reads the phone's own Wi-Fi
 log over the USB cable and shows it in a browser:
 
 - Grafana-style charts of RSSI, SNR, noise, channel busy, retries, beacon loss,
@@ -54,7 +54,15 @@ plays a finished 18 minute demo walk.
   If port 8080 is taken, `run.sh` picks the next free one.
 - **No git?** Download the ZIP from the green **Code** button on GitHub, unzip
   it and run `sh run.sh` in that folder.
-- **Linux PC:** the same, with `usbmuxd` installed (`sudo apt install usbmuxd`).
+- **Linux PC (Ubuntu):** the same `./run.sh`. Tested on a ThinkPad with Ubuntu.
+  - If it asks for packages, install them: `sudo apt install python3-venv usbmuxd`.
+  - Unlock the phone, plug it in and tap **Trust**. Then unplug it and plug it
+    back in once, so Linux picks up the trust.
+  - If the phone charges but PiRoam says "no iPhone on USB", try another
+    cable. A USB-C to USB-A cable worked where a USB-C to USB-C cable did not.
+    `lsusb | grep -i apple` should list the iPhone.
+  - Ubuntu 24.04 or newer (x86_64) uses idevice; older versions use
+    pymobiledevice3, which takes a minute longer to install the first time.
 
 Other options: `--raw` also saves the whole device log next to the run.
 `--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam

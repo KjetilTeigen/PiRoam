@@ -179,8 +179,12 @@ sh deploy/get-idevice.sh .venv/bin  # the reader (or: .venv/bin/pip install -e "
   for a big screen (tiles left, the event log in the middle, charts right, the
   timeline across the bottom).
   - **Edit layout** lets you drag any panel by its top bar and resize it from
-    its corner. The other panels make room. **Done** keeps it as **My layout**,
-    saved in this browser.
+    its corner. The other panels make room. **Done** keeps it as **My layout**.
+  - **Saved on the Pi:** your charts and layout are kept in `runs/setup.json`
+    on the computer running PiRoam, so every browser, phone and tablet gets the
+    same setup, and a new port or cleared browser data loses nothing.
+    **Export setup** and **Import setup** (Runs tab) move it as a file, to keep
+    or to share.
   - On a phone the dashboard stays one column.
 
   ![Wide layout: tiles on the left, the event log in the middle, six charts on the right and the roam timeline across the bottom](docs/images/wide.png)

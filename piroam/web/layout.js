@@ -60,7 +60,7 @@ const Layout = (() => {
     } catch (e) { /* fall back to classic */ }
     return null;
   }
-  const save = () => localStorage.setItem(KEY, JSON.stringify(L));
+  const save = () => { localStorage.setItem(KEY, JSON.stringify(L)); if (typeof pushSetup === "function") pushSetup(); };
 
   // every panel on the board, by id
   function panels() {
@@ -244,6 +244,8 @@ const Layout = (() => {
   return {
     // after the charts are rebuilt (added, removed, metrics changed)
     afterBuild() { if (L || wideScreen.matches) { apply(false); if (L) save(); } },
+    // the saved layout changed outside (the server's setup, an imported file); the next apply uses it
+    reload() { L = load(); },
     reset() { L = preset(L && L.preset === "wide" ? "wide" : "classic"); save(); apply(true); },
     apply,
   };

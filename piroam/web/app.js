@@ -255,7 +255,7 @@ function loadCharts() {
   } catch (e) { /* fall back to defaults */ }
   return DEFAULT_CHARTS.map(c => ({ id: newId(), series: [...c.series], hidden: [...c.hidden] }));
 }
-const saveCharts = () => localStorage.setItem(CHART_KEY, JSON.stringify(CHARTS.map(c => ({ id: c.id, series: c.series, hidden: c.hidden }))));
+const saveCharts = () => { localStorage.setItem(CHART_KEY, JSON.stringify(CHARTS.map(c => ({ id: c.id, series: c.series, hidden: c.hidden })))); pushSetup(); };
 const unitsOf = (c) => [...new Set(c.series.map(k => METRICS[k].unit))];
 const shown = (c) => c.series.filter(k => !c.hidden.includes(k));
 function chartsChanged() { saveCharts(); buildCharts(); }
@@ -950,6 +950,54 @@ $("c-tl").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse
   b.onclick = () => toggleFull({ tl: true });
   document.querySelector(".tl figcaption").appendChild(b);
 }
+// ---------- the setup (charts and layout) is kept on the PiRoam server, so every browser gets it ----------
+const LAYOUT_KEY = "pr.layout.v1";
+const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
+const setupNow = () => ({ charts: readJSON(CHART_KEY) || [], layout: readJSON(LAYOUT_KEY) });
+let setupT = null, setupReady = false;
+function pushSetup() {
+  if (!setupReady) return;                     // not before the server's setup is known
+  clearTimeout(setupT);
+  setupT = setTimeout(() => fetch("/api/setup", { method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(setupNow()) }).catch(() => {}), 400);
+}
+function useSetup(s) {
+  localStorage.setItem(CHART_KEY, JSON.stringify(s.charts));
+  if (s.layout) localStorage.setItem(LAYOUT_KEY, JSON.stringify(s.layout)); else localStorage.removeItem(LAYOUT_KEY);
+  CHARTS = loadCharts();
+  Layout.reload();
+  buildCharts();
+}
+async function pullSetup() {
+  const s = await fetch("/api/setup").then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!s) return;                              // no server setup: this browser keeps its own
+  if (Array.isArray(s.charts) && s.charts.length) {
+    const same = JSON.stringify(s.charts) === localStorage.getItem(CHART_KEY)
+      && JSON.stringify(s.layout ?? null) === (localStorage.getItem(LAYOUT_KEY) ?? "null");
+    if (!same) useSetup(s);
+    setupReady = true;
+  } else {
+    setupReady = true; saveCharts();           // the first browser: its setup becomes the shared one
+  }
+}
+window.addEventListener("DOMContentLoaded", pullSetup);
+$("btn-setup-export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ piroam_setup: 1, ...setupNow() }, null, 1)], { type: "application/json" }));
+  a.download = "piroam-setup.json"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("setup-file").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if (!Array.isArray(s.charts) || !s.charts.length || !s.charts.every(c => Array.isArray(c.series))) throw new Error("no charts");
+    useSetup(s); setupReady = true; pushSetup();
+    toast("Setup loaded: charts and layout");
+  } catch (err) { toast("That file is not a PiRoam setup"); }
+};
+
 $("btn-addchart").onclick = addChart;
 $("btn-resetcharts").onclick = resetCharts;
 document.querySelectorAll(".tile[data-m]").forEach(el => el.onclick = () => toggleMetric(el.dataset.m));

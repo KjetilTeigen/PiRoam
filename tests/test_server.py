@@ -69,6 +69,26 @@ def test_runs_upload_list_download_delete():
             assert c.delete("/api/run/../t").status_code in (404, 409)
 
 
+def test_setup_saved_on_the_server():
+    from fastapi.testclient import TestClient
+    with tempfile.TemporaryDirectory() as d:
+        with TestClient(build_app(_args(d))) as c:
+            assert c.get("/api/setup").json() == {}
+            setup = {"charts": [{"id": "c1", "series": ["rssi"], "hidden": []}],
+                     "layout": {"preset": "wide", "items": {"c1": {"x": 0, "y": 0, "w": 8, "h": 8}}}}
+            assert c.put("/api/setup", json=setup).json()["ok"]
+            got = c.get("/api/setup").json()
+            assert got["charts"] == setup["charts"] and got["layout"] == setup["layout"]
+            assert c.put("/api/setup", content=b"nope").status_code == 400
+            assert c.put("/api/setup", json=[1]).status_code == 400
+            assert c.put("/api/setup", json={"layout": {}}).status_code == 400
+            assert c.put("/api/setup", content=b"x" * 300000).status_code == 413
+            assert "setup" not in [r["name"] for r in c.get("/api/runs").json()]
+        # a restart keeps it
+        with TestClient(build_app(_args(d))) as c:
+            assert c.get("/api/setup").json()["charts"] == setup["charts"]
+
+
 def test_start_stop_named_run():
     from fastapi.testclient import TestClient
     with tempfile.TemporaryDirectory() as d:

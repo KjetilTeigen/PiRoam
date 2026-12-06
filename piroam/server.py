@@ -21,7 +21,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File
+from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect, UploadFile, File
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -182,6 +182,41 @@ def build_app(args) -> FastAPI:
     @app.get("/")
     async def index_page():
         return FileResponse(WEB / "index.html")
+
+    # --- the dashboard setup (charts and layout), shared by every browser ---
+    setup_file = runs_dir / "setup.json"
+
+    @app.get("/api/setup")
+    async def setup_get():
+        try:
+            return JSONResponse(json.loads(setup_file.read_text()))
+        except (OSError, ValueError):
+            return JSONResponse({})
+
+    @app.put("/api/setup")
+    async def setup_put(request: Request):
+        body = await request.body()
+        if len(body) > 256 * 1024:
+            return JSONResponse({"error": "setup too large"}, status_code=413)
+        try:
+            data = json.loads(body)
+        except ValueError:
+            return JSONResponse({"error": "not JSON"}, status_code=400)
+        if not isinstance(data, dict):
+            return JSONResponse({"error": "expected an object"}, status_code=400)
+        keep = {}
+        if isinstance(data.get("charts"), list):
+            keep["charts"] = data["charts"]
+        if isinstance(data.get("layout"), dict) or data.get("layout") is None:
+            keep["layout"] = data.get("layout")
+        if "charts" not in keep:
+            return JSONResponse({"error": "no charts"}, status_code=400)
+        keep["saved"] = now()
+        runs_dir.mkdir(parents=True, exist_ok=True)
+        tmp = setup_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(keep))
+        tmp.replace(setup_file)
+        return JSONResponse({"ok": True, "saved": keep["saved"]})
 
     # --- runs: every recording is saved as runs/<name>.jsonl ---
     def run_path(name: str) -> Path:

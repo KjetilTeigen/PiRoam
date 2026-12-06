@@ -54,10 +54,14 @@ plays a finished 18 minute demo walk.
   If port 8080 is taken, `run.sh` picks the next free one.
 - **No git?** Download the ZIP from the green **Code** button on GitHub, unzip
   it and run `sh run.sh` in that folder.
-- **Linux PC (Ubuntu):** the same `./run.sh`. Tested on a ThinkPad with Ubuntu.
+- **Linux PC (Ubuntu):** the same `./run.sh`. Tested on a ThinkPad with Ubuntu
+  24.04.5 LTS.
   - If it asks for packages, install them: `sudo apt install python3-venv usbmuxd`.
   - Unlock the phone, plug it in and tap **Trust**. Then unplug it and plug it
     back in once, so Linux picks up the trust.
+    Phone and camera icons that come and go on the Ubuntu desktop around
+    that moment are the desktop trying to open the phone's photos; PiRoam does
+    not need them.
   - If the phone charges but PiRoam says "no iPhone on USB", try another
     cable. A USB-C to USB-A cable worked where a USB-C to USB-C cable did not.
     `lsusb | grep -i apple` should list the iPhone.

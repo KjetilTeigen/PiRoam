@@ -57,7 +57,7 @@ canvas{width:100%;display:block}
 .chart figcaption{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:12px;padding:1px 4px 1px 8px;cursor:pointer;user-select:none;color:var(--fg);font-size:11px}
 .chip i{width:9px;height:9px;border-radius:2px;display:inline-block}
-.chip b{font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums}
+.chip b{display:inline-block;font-weight:500;color:var(--mut);font-variant-numeric:tabular-nums}
 .chip u{text-decoration:none;color:var(--mut);padding:0 3px;border-radius:8px}
 .chip u:hover{color:var(--bad);background:var(--bg)}
 .chip.off{opacity:.4}

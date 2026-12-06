@@ -128,6 +128,7 @@ const Layout = (() => {
       if (!el.querySelector(":scope > .ph-move")) addHandles(el, id);
     }
     if (before) flip(ps, before);
+    watchCaptions();
     fit();
   }
   // canvases fill their panel; caption, legend and summary keep their own height
@@ -234,7 +235,11 @@ const Layout = (() => {
   window.addEventListener("keydown", (e) => { if (e.key === "Escape" && editing) setEditing(false); });
   wideScreen.addEventListener("change", () => { if (!wideScreen.matches) setEditing(false); apply(false); });
   let rt = null;
-  window.addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(fit, 120); });
+  const later = () => { clearTimeout(rt); rt = setTimeout(fit, 120); };
+  window.addEventListener("resize", later);
+  // a chart caption that wraps to another line: the canvas gives up that room, so the time axis stays in view
+  const captions = new ResizeObserver(() => { if (board.classList.contains("grid")) later(); });
+  const watchCaptions = () => board.querySelectorAll("figcaption").forEach(f => captions.observe(f));
 
   return {
     // after the charts are rebuilt (added, removed, metrics changed)

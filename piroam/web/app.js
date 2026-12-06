@@ -498,7 +498,11 @@ function drawChart(c, i, t0, t1) {
   c.el.querySelectorAll(".chip").forEach(ch => {
     const k = ch.dataset.k, a = S[k];
     const p = HOVER ? valueAt(k, HOVER.t) : a[a.length - 1];
-    ch.querySelector("b").textContent = p ? fmtV(p[1], METRICS[k].unit) : "";
+    const b = ch.querySelector("b");
+    b.textContent = p ? fmtV(p[1], METRICS[k].unit) : "";
+    // the chip keeps the width of its widest value, so the caption does not wrap back and forth while hovering
+    const n = b.textContent.length;
+    if (n > (+b.dataset.n || 0)) { b.dataset.n = n; b.style.minWidth = n + "ch"; }
   });
   showTip(c, i);
 }

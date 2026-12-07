@@ -846,12 +846,65 @@ async function loadRuns() {
     }
   });
 }
-async function replayRun(name) {
+// ---------- replay: a saved run plays back through the Live dashboard, as it was ----------
+// The run's own clock drives everything: tiles, charts and their window, timeline and log
+// show what they showed at that moment. Play, pause, speed and a seek bar.
+const PB = { envs: [], i: 0, t0: 0, t1: 0, clock: 0, playing: false, last: 0,
+             speed: +(localStorage.getItem("pr.pb.speed") || 1) };
+async function replayRun(name, at, play = true) {
   const txt = await fetch(`/api/run/${encodeURIComponent(name)}`).then(r => r.text());
-  replaying = true; replayName = name; resetView();
-  txt.split("\n").forEach(l => { if (l.trim()) { try { handle(JSON.parse(l), true); } catch (e) {} } });
-  set("conn", `replay: ${name}`); $("btn-live").hidden = false; setWindow(0);
+  const envs = [];
+  txt.split("\n").forEach(l => { if (l.trim()) { try { const e = JSON.parse(l); if (!e.meta && e.ts) envs.push(e); } catch (e) {} } });
+  envs.sort((a, b) => a.ts - b.ts);
+  replaying = true; replayName = name;
+  PB.envs = envs; PB.t0 = envs.length ? envs[0].ts : 0; PB.t1 = envs.length ? envs[envs.length - 1].ts : 0;
+  resetView(); PB.i = 0; PB.clock = PB.t0;
+  set("conn", `replay: ${name}`); $("btn-live").hidden = false; $("playbar").hidden = false;
+  $("pb-speed").value = String(PB.speed);
+  if (!windowS) setWindow(300);                 // like live: a window that moves with the run
+  pbSeek(at == null ? PB.t0 : at);
+  pbPlay(play);
 }
+function pbFeed() {
+  const e = PB.envs;
+  while (PB.i < e.length && e[PB.i].ts <= PB.clock) handle(e[PB.i++], true);
+  lastTs = PB.clock;                            // the window ends at the run's "now"
+  pbUI(); redrawCharts();
+}
+function pbSeek(t) {
+  t = Math.max(PB.t0, Math.min(PB.t1, t));
+  if (t < PB.clock) { resetView(); PB.i = 0; }  // back in time: rebuild from the start
+  PB.clock = t; pbFeed();
+}
+function pbPlay(on) {
+  if (on && PB.clock >= PB.t1) pbSeek(PB.t0);   // at the end: play from the start again
+  PB.playing = on; PB.last = performance.now(); pbUI();
+}
+const clockTxt = (s) => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+function pbUI() {
+  const span = PB.t1 - PB.t0;
+  $("pb-play").innerHTML = PB.playing ? "&#x275A;&#x275A;" : "&#x25B6;";
+  if (!pbDragging) $("pb-seek").value = span > 0 ? Math.round((PB.clock - PB.t0) / span * 1000) : 0;
+  set("pb-time", `${fmtTime(PB.clock)}  ${clockTxt(PB.clock - PB.t0)} / ${clockTxt(span)}`);
+}
+let pbDragging = false;
+setInterval(() => {
+  if (!replaying || !PB.playing) return;
+  const now = performance.now();
+  PB.clock += (now - PB.last) / 1000 * PB.speed; PB.last = now;
+  if (PB.clock >= PB.t1) { PB.clock = PB.t1; PB.playing = false; }
+  pbFeed();
+}, 250);
+$("pb-play").onclick = () => pbPlay(!PB.playing);
+$("pb-speed").onchange = (e) => { PB.speed = +e.target.value; localStorage.setItem("pr.pb.speed", PB.speed); PB.last = performance.now(); };
+$("pb-seek").oninput = (e) => { pbDragging = true; pbSeek(PB.t0 + (+e.target.value / 1000) * (PB.t1 - PB.t0)); };
+$("pb-seek").onchange = () => { pbDragging = false; pbUI(); };
+$("pb-all").onclick = () => { pbPlay(false); pbSeek(PB.t1); setWindow(0); };
+window.addEventListener("keydown", (e) => {
+  if (e.key !== " " || !replaying || !$("live").classList.contains("on") || /INPUT|SELECT|TEXTAREA|BUTTON/.test(e.target.tagName)) return;
+  e.preventDefault(); pbPlay(!PB.playing);
+});
 async function uploadRun(file) {
   if (!file) return;
   const fd = new FormData(); fd.append("file", file);
@@ -913,7 +966,7 @@ $("btn-anon").onclick = async () => {
   toast(Anon.on ? "Anonymized: BSSIDs, SSIDs, IP addresses and the phone name are made up. Saved runs keep the real values." : "Showing the real names again");
   checkPhone();
   if ($("explore").classList.contains("on") && $("x-run").value) xLoad($("x-run").value);
-  if (replaying && replayName) replayRun(replayName);
+  if (replaying && replayName) replayRun(replayName, PB.clock, PB.playing);
   else if (!replaying) { resetView(); reconnectNow(); }
 };
 syncAnon();

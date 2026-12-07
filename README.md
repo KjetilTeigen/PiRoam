@@ -1,8 +1,8 @@
 # PiRoam
 
-**Watch an iPhone roam, live, from a WLAN Pi, a Mac or a Linux PC.**
+**Watch an iPhone roam, live, from a WLAN Pi, a Mac, a Linux PC or Windows.**
 
-Plug an iPhone into a WLAN Pi, a MacBook or a Linux PC. PiRoam reads the phone's own Wi-Fi
+Plug an iPhone into a WLAN Pi, a MacBook, a Linux PC or a Windows PC. PiRoam reads the phone's own Wi-Fi
 log over the USB cable and shows it in a browser:
 
 - Grafana-style charts of RSSI, SNR, noise, channel busy, retries, beacon loss,
@@ -61,12 +61,39 @@ plays a finished 18 minute demo walk.
     back in once, so Linux picks up the trust.
     Phone and camera icons that come and go on the Ubuntu desktop around
     that moment are the desktop trying to open the phone's photos; PiRoam does
-    not need them.
+    not need them. If they keep coming back, you can stop the desktop from
+    opening phones and cameras (this also turns off photo import until you
+    undo it; not tested yet):
+
+    ```bash
+    systemctl --user mask gvfs-gphoto2-volume-monitor gvfs-afc-volume-monitor
+    ```
+
+    Log out and in again. Undo with `systemctl --user unmask` and the same two names.
   - If the phone charges but PiRoam says "no iPhone on USB", try another
     cable. A USB-C to USB-A cable worked where a USB-C to USB-C cable did not.
     `lsusb | grep -i apple` should list the iPhone.
   - Ubuntu 24.04 or newer (x86_64) uses idevice; older versions use
     pymobiledevice3, which takes a minute longer to install the first time.
+- **Windows PC:** works too (Windows 10 or 11), tested with Python 3.14. It needs
+  Python 3, Git and Apple's iPhone driver (the **Apple Devices** app from the
+  Microsoft Store, or iTunes). In PowerShell:
+
+  ```powershell
+  git clone https://github.com/KjetilTeigen/PiRoam.git
+  cd PiRoam
+  py -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+  python -m pip install --upgrade pip
+  pip install -e ".[all]"
+  piroam --wifi ios
+  ```
+
+  Plug in the iPhone, unlock it and tap **Trust**, then open
+  <http://127.0.0.1:8080>. Stop with Ctrl+C. Next time: `cd PiRoam`,
+  `.\.venv\Scripts\Activate.ps1`, `piroam --wifi ios`. On Windows PiRoam reads
+  the phone with pymobiledevice3, and if PowerShell refuses to run
+  `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
 Other options: `--raw` also saves the whole device log next to the run.
 `--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam
@@ -256,8 +283,11 @@ On a phone the same dashboard stacks into one column:
 
 **Runs** lists every saved recording with its start time, length, roam count and size.
 
-- **Replay** plays a run back in the Live charts and timeline, where you can zoom
-  through it.
+- **Replay** plays a run back through your own Live dashboard, exactly as it
+  looked while it was recorded: tiles, charts, roam timeline and event log, with
+  the window moving along. No iPhone needed. **Play / pause** (or the space bar),
+  speed from 1x to 60x, a bar to jump to any moment, and **Whole run** to see it
+  all at once. You can zoom as in live. **Back to live** ends the replay.
 - **Explore** opens it in the Explore tab.
 - **Save** downloads a copy to the device you are on.
 - **Load old copy** puts a saved file back on the Pi, so you can replay or

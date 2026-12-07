@@ -144,7 +144,12 @@ body.has-full{overflow:hidden}
 
 /* zoom, runs, toast */
 .zoombar{display:inline-flex;gap:6px;align-items:center;margin-left:8px}
-.zoombar[hidden],#btn-live[hidden]{display:none}
+.zoombar[hidden],#btn-live[hidden],.playbar[hidden]{display:none}
+.playbar{display:inline-flex;gap:6px;align-items:center;margin-left:8px}
+.playbar #pb-play{min-width:34px}
+.playbar #pb-seek{width:clamp(120px,22vw,340px);accent-color:#58a6ff}
+.playbar #pb-time{color:var(--fg);font-variant-numeric:tabular-nums}
+@media (max-width:700px){ .playbar{flex-wrap:wrap} .playbar #pb-seek{width:100%} }
 .zoombar .pill{color:var(--fg);border-color:#58a6ff88;background:#58a6ff1a}
 .win:disabled,.btn:disabled{opacity:.4;cursor:default}
 .zhint{color:var(--mut);font-size:11px;margin:0 16px 6px}

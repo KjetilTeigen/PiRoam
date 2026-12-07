@@ -34,6 +34,15 @@
     <button class="win" data-s="3600">1 h</button>
     <button class="win" data-s="0">All</button>
     <span id="zoombar" class="zoombar" hidden><span id="zoom-txt" class="pill"></span><button id="btn-zback" class="win act" title="Previous zoom">&#x2190; Back</button><button id="btn-zout" class="win act" title="Zoom out (or pinch)">&minus;</button><button id="btn-zreset" class="win act" title="Back to the live window">Reset zoom</button></span>
+    <span id="playbar" class="playbar" hidden>
+      <button id="pb-play" class="win act" title="Play / pause (space)">&#x25B6;</button>
+      <select id="pb-speed" class="win act" title="Playback speed">
+        <option value="1">1x</option><option value="2">2x</option><option value="5">5x</option><option value="10">10x</option><option value="30">30x</option><option value="60">60x</option>
+      </select>
+      <input id="pb-seek" type="range" min="0" max="1000" value="0" title="Jump to a moment in the run">
+      <span id="pb-time" class="pill"></span>
+      <button id="pb-all" class="win act" title="Jump to the end and show the whole run">Whole run</button>
+    </span>
     <button id="btn-live" class="win act" hidden title="Stop the replay, back to the live data">Back to live</button>
     <span class="grow"></span>
     <select id="layout-pick" class="win act lay" title="Ready layouts: Classic, or Wide for big screens (tiles left, log in the middle, charts right)">
@@ -100,7 +109,7 @@
     <label class="btn" title="Load charts and layout from a setup file">Import setup<input id="setup-file" type="file" accept=".json,application/json" hidden></label>
   </div>
   <div class="xt"><table id="runtab"></table></div>
-  <p class="hint">Every recording is saved on the Pi as one file per run. <b>Replay</b> plays it back in the Live charts and timeline, <b>Explore</b> opens it with filters, <b>Save</b> downloads a copy to this device, and <b>Load old copy</b> puts a saved file back on the Pi. Your charts and layout are kept on the Pi too, so every browser and device gets the same; <b>Export setup</b> and <b>Import setup</b> move them as a file.</p>
+  <p class="hint">Every recording is saved on the Pi as one file per run. <b>Replay</b> plays it back through your Live dashboard as it was, with play, pause, speed and a seek bar, <b>Explore</b> opens it with filters, <b>Save</b> downloads a copy to this device, and <b>Load old copy</b> puts a saved file back on the Pi. Your charts and layout are kept on the Pi too, so every browser and device gets the same; <b>Export setup</b> and <b>Import setup</b> move them as a file.</p>
 </section>
 </main>
 

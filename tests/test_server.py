@@ -18,6 +18,12 @@ def _args(d, name="t"):
                            l4=None, interval=1.0, name=name)
 
 
+def _data(c):
+    """One measurement from the iPhone: a run file is made only when data arrives."""
+    from piroam.models import WifiEvent, now
+    c.app.state.collector.record(WifiEvent(ts=now(), kind="rssi", rssi=-60))
+
+
 def test_safe_name():
     assert safe_name("../../etc/passwd") == "passwd"
     assert safe_name("my run (2).jsonl") == "my_run_2"
@@ -49,6 +55,7 @@ def test_runs_upload_list_download_delete():
     from fastapi.testclient import TestClient
     with tempfile.TemporaryDirectory() as d:
         with TestClient(build_app(_args(d))) as c:
+            _data(c)
             t = 1_765_000_000.0
             body = "\n".join([json.dumps({"meta": {"name": "old", "t0": t}}),
                               json.dumps({"ts": t + 1, "src": "wifi", "kind": "stats", "data": {"rssi": -60}}),
@@ -93,8 +100,12 @@ def test_start_stop_named_run():
     from fastapi.testclient import TestClient
     with tempfile.TemporaryDirectory() as d:
         with TestClient(build_app(_args(d))) as c:
-            assert c.post("/api/run/start?name=Office floor 2").json()["run"] == "Office_floor_2"
+            r = c.post("/api/run/start?name=Office floor 2").json()
+            assert r["run"] is None and r["waiting"]            # no iPhone data yet: no file
+            assert not Path(d, "Office_floor_2.jsonl").exists() and c.get("/api/status").json()["rec_waiting"]
+            _data(c)
             assert Path(d, "Office_floor_2.jsonl").exists()
+            assert c.get("/api/status").json()["run"] == "Office_floor_2"
             c.post("/api/run/stop")
             assert c.get("/api/status").json()["run"] is None
 
@@ -108,6 +119,7 @@ def test_clock_from_browser_shifts_run():
         models.CLOCK_OFFSET = -86400.0                                       # host a day behind
         try:
             with TestClient(build_app(_args(d, name=None))) as c:
+                _data(c)
                 stale = c.get("/api/status").json()
                 assert abs(stale["time"] - (_t.time() - 86400)) < 5
                 r = c.post(f"/api/clock?ts={_t.time()}").json()
@@ -210,6 +222,9 @@ def test_clock_from_iphone_over_usb(monkeypatch):
                 s = c.get("/api/status").json()
                 assert s["clock"]["source"] == "iPhone" and s["clock"]["how"] == "offset"
                 assert abs(s["time"] - _t.time()) < 2
+                assert not list(Path(d).glob("run_*.jsonl"))       # no data yet: no run
+                _data(c)                                           # the first data: the run, on the right time
+                s = c.get("/api/status").json()
                 runs = list(Path(d).glob("run_*.jsonl"))
                 assert len(runs) == 1 and runs[0].stem == s["run"]
                 assert abs(json.loads(runs[0].read_text().splitlines()[0])["meta"]["t0"] - _t.time()) < 10

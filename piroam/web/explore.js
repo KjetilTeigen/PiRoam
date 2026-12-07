@@ -347,6 +347,7 @@ function xInit() {
   $("x-addcond").onclick = () => { X.f.conds.push(["rssi", "<", -70]); xChips(); xRender(); };
   $("x-reset").onclick = () => { Object.assign(X.f, { t0: null, t1: null, conds: [], nearRoam: 0 }); X.f.aps.clear(); X.f.bands.clear(); xChips(); xRender(); };
   $("x-load").onclick = () => xLoad($("x-run").value);
+  $("x-replay").onclick = async () => { const n = $("x-run").value; if (!n) return; await replayRun(n); showTab("live"); };
   $("x-csv").onclick = xCsv;
   xWireBrush();
 }

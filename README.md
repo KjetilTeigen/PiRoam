@@ -288,12 +288,14 @@ On a phone the same dashboard stacks into one column:
   the window moving along. No iPhone needed. **Play / pause** (or the space bar),
   speed from 1x to 60x, a bar to jump to any moment, and **Whole run** to see it
   all at once. You can zoom as in live. **Back to live** ends the replay.
-- **Explore** opens it in the Explore tab.
+- **Explore** opens it in the Explore tab, where **Load** analyses the whole run and **Replay** plays it in Live.
 - **Save** downloads a copy to the device you are on.
 - **Load old copy** puts a saved file back on the Pi, so you can replay or
   explore it again.
 - **Start new run** closes the current file and starts a new one, with an
   optional name. **Stop recording** stops saving, and the dashboard stays live.
+- A run starts with the first data from the iPhone, so PiRoam waiting for a
+  phone leaves no empty runs behind.
 - **Delete** removes a run from the Pi, after you confirm.
 
 ## Clock

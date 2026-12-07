@@ -115,8 +115,10 @@ def live_status(recent: list[dict], run: Optional[str], wifi_source: Optional[st
 
 def build_app(args) -> FastAPI:
     app = FastAPI(title="PiRoam")
+    app.state.collector = None
     hub = Hub()
     collector = Collector(hub, runs_dir=args.runs_dir, raw=args.raw)
+    app.state.collector = collector
     runs_dir = Path(args.runs_dir)
     index = RunIndex()
     tasks: list = []
@@ -284,7 +286,7 @@ def build_app(args) -> FastAPI:
     @app.post("/api/run/start")
     async def run_start(name: Optional[str] = None):
         path = collector.start_run(safe_name(name) if name else None)
-        return {"path": path, "run": collector.run_name}
+        return {"path": path, "run": collector.run_name, "waiting": collector.waiting}
 
     @app.post("/api/run/stop")
     async def run_stop():
@@ -306,6 +308,7 @@ def build_app(args) -> FastAPI:
     async def status():
         from . import clock
         out = live_status(hub.recent(), collector.run_name, args.wifi)
+        out["rec_waiting"] = collector.waiting
         if args.wifi in ("auto", "ios"):
             from .sources.ios_wifi import PHONE
             out["phone"] = {k: PHONE[k] for k in ("state", "name", "connection", "tool")}

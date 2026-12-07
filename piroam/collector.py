@@ -28,10 +28,27 @@ class Collector:
         self._t0: Optional[float] = None
         self.run_name: Optional[str] = None
         self._tasks: list[asyncio.Task] = []
+        # a run starts when the first measurement arrives, not before: no empty
+        # run files while PiRoam waits for the iPhone
+        self.waiting = False
+        self._want_name: Optional[str] = None
+        self._buf: list[dict] = []
 
     # --- run file ---
-    def start_run(self, name: Optional[str] = None) -> str:
+    DATA_SRC = ("wifi", "l4", "mock")
+
+    def start_run(self, name: Optional[str] = None) -> Optional[str]:
+        """Record a new run from the next measurement on (the file is made then)."""
         self.stop_run()
+        self.waiting = True
+        self._want_name = name
+        self._buf = []
+        self._t0 = now()
+        return None
+
+    def _open_run(self) -> str:
+        self.waiting = False
+        name = self._want_name
         self._t0 = now()
         self._auto_name = not name
         self.run_name = name or time.strftime("run_%Y%m%d_%H%M%S", time.localtime(self._t0))
@@ -41,6 +58,11 @@ class Collector:
         self._fh.flush()
         if self.raw_enabled:
             self._raw_fh = (self.runs_dir / f"{self.run_name}.log").open("w", encoding="utf-8")
+        for env in self._buf:          # what came before the first measurement (clock notes)
+            self._fh.write(json.dumps(env) + "\n")
+        self._buf = []
+        self._fh.flush()
+        log.info("recording %s", self.run_name)
         return str(path)
 
     def shift_time(self, delta: float) -> None:
@@ -48,6 +70,8 @@ class Collector:
         everything this run recorded so far by delta, and give an auto-named run
         the name of its real start time. Nothing recorded is lost."""
         self.hub.shift_time(delta)
+        for env in self._buf:
+            shift_env(env, delta)
         if not self._fh or not self.run_name:
             return
         old = self.runs_dir / f"{self.run_name}.jsonl"
@@ -88,6 +112,8 @@ class Collector:
                 fh.close()
         self._fh = self._raw_fh = None
         self.run_name = None
+        self.waiting = False
+        self._buf = []
 
     def write_raw(self, ts: float, line: str) -> None:
         if self._raw_fh:
@@ -95,6 +121,12 @@ class Collector:
 
     def record(self, rec) -> None:
         env = envelope(rec, self._t0)
+        if self.waiting:
+            if env.get("src") in self.DATA_SRC:
+                self._open_run()
+                env = envelope(rec, self._t0)
+            elif len(self._buf) < 200:
+                self._buf.append(env)
         if self._fh:
             self._fh.write(json.dumps(env) + "\n")
             self._fh.flush()

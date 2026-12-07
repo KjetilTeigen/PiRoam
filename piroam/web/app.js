@@ -824,7 +824,8 @@ const fmtSize = (b) => b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} k
 async function loadRuns() {
   const runs = await fetch("/api/runs").then(r => r.json()).catch(() => []);
   const live = runs.find(r => r.live);
-  set("rec", live ? `recording: ${live.name}` : "not recording");
+  const waiting = !live && await fetch("/api/status").then(r => r.json()).then(s => s.rec_waiting).catch(() => false);
+  set("rec", live ? `recording: ${live.name}` : waiting ? "recording starts with the first data" : "not recording");
   $("rec").classList.toggle("rec-on", !!live);
   $("runtab").innerHTML = `<thead><tr><th>Run</th><th>Started</th><th>Length</th><th>Roams</th><th>Size</th><th></th></tr></thead><tbody>`
     + (runs.map(r => `<tr data-n="${esc(r.name)}"><td><b>${esc(r.name)}</b>${r.live ? ' <span class="pill rec-on">recording</span>' : ""}${replayName === r.name ? ' <span class="pill">replaying</span>' : ""}</td>`
@@ -985,7 +986,7 @@ $("run-file").onchange = (e) => uploadRun(e.target.files[0]);
 $("btn-newrun").onclick = async () => {
   const n = $("run-name").value.trim();
   const r = await fetch("/api/run/start" + (n ? `?name=${encodeURIComponent(n)}` : ""), { method: "POST" }).then(r => r.json());
-  $("run-name").value = ""; toast(`Recording ${r.run}`); loadRuns();
+  $("run-name").value = ""; toast(r.run ? `Recording ${r.run}` : "A new run starts with the first data from the iPhone"); loadRuns();
 };
 $("btn-stoprun").onclick = async () => { await fetch("/api/run/stop", { method: "POST" }); toast("Recording stopped; the dashboard stays live"); loadRuns(); };
 $("btn-live").onclick = () => { location.reload(); };

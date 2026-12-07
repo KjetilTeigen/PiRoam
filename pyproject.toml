@@ -1,6 +1,6 @@
 [project]
 name = "piroam"
-version = "1.0.0"
+version = "1.1.0"
 description = "Watch an iPhone roam, live: the iPhone Wi-Fi log over USB, Grafana-style charts and a roam timeline in the browser. Runs on a WLAN Pi."
 license = "AGPL-3.0-only"
 authors = [{ name = "Kjetil Teigen Hansen (TeigenRF)" }]

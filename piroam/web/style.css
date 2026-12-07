@@ -43,7 +43,7 @@ canvas{width:100%;display:block}
 .btn:hover{border-color:var(--mut)}
 .map-wrap{padding:0 16px;overflow:auto}
 .hint{color:var(--mut);font-size:12px;padding:8px 16px 24px}
-.winbar{display:flex;gap:6px;align-items:center;padding:0 16px 8px;color:var(--mut);font-size:12px}
+.winbar{display:flex;gap:6px;align-items:center;padding:10px 16px 8px;color:var(--mut);font-size:12px}
 .win{background:transparent;color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:3px 10px;font-size:12px;cursor:pointer}
 .win.on{color:var(--fg);background:var(--panel);border-color:var(--mut)}
 .tl{padding:8px 16px 0}
@@ -125,7 +125,7 @@ body.has-full{overflow:hidden}
   .tile{padding:8px 10px;border-radius:12px}
   .tile b{font-size:18px}
   .tile small{font-size:10px}
-  .winbar{flex-wrap:wrap;row-gap:6px;padding:0 12px 8px}
+  .winbar{flex-wrap:wrap;row-gap:6px;padding:8px 12px 8px}
   .win{padding:5px 10px}
   .charts{grid-template-columns:1fr;padding:0 12px}
   .chart select.add{max-width:92px}

@@ -866,11 +866,12 @@ async function replayRun(name, at, play = true) {
   pbSeek(at == null ? PB.t0 : at);
   pbPlay(play);
 }
-function pbFeed() {
+function pbFeed(now) {
   const e = PB.envs;
   while (PB.i < e.length && e[PB.i].ts <= PB.clock) handle(e[PB.i++], true);
   lastTs = PB.clock;                            // the window ends at the run's "now"
-  pbUI(); redrawCharts();
+  pbUI();
+  if (now) drawChartsNow(); else redrawCharts();
 }
 function pbSeek(t) {
   t = Math.max(PB.t0, Math.min(PB.t1, t));
@@ -890,13 +891,17 @@ function pbUI() {
   set("pb-time", `${fmtTime(PB.clock)}  ${clockTxt(PB.clock - PB.t0)} / ${clockTxt(span)}`);
 }
 let pbDragging = false;
-setInterval(() => {
+// smooth playback: the run's clock moves every frame, the charts are drawn up to 20 times a second
+let pbDrawn = 0;
+(function pbFrame(now) {
+  requestAnimationFrame(pbFrame);
   if (!replaying || !PB.playing) return;
-  const now = performance.now();
   PB.clock += (now - PB.last) / 1000 * PB.speed; PB.last = now;
   if (PB.clock >= PB.t1) { PB.clock = PB.t1; PB.playing = false; }
-  pbFeed();
-}, 250);
+  if (now - pbDrawn < 50 && PB.playing) return;
+  pbDrawn = now;
+  pbFeed(true);
+})(performance.now());
 $("pb-play").onclick = () => pbPlay(!PB.playing);
 $("pb-speed").onchange = (e) => { PB.speed = +e.target.value; localStorage.setItem("pr.pb.speed", PB.speed); PB.last = performance.now(); };
 $("pb-seek").oninput = (e) => { pbDragging = true; pbSeek(PB.t0 + (+e.target.value / 1000) * (PB.t1 - PB.t0)); };

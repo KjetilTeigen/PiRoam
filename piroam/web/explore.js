@@ -24,6 +24,10 @@ const X_PRESETS = [
 ];
 
 // ---------- load ----------
+const OWN_LINK = new Set(["stats", "rssi", "bss", "assoc", "roam_done"]);
+// "5G ch36/80": the width only when the run has it
+const xBandTxt = (r) => `${r.band}G ch${r.ch ?? "?"}${r.w ? "/" + r.w : ""}`;
+
 function xParse(txt) {
   const rows = [], roams = [];
   let ap = null, ssid = null, lqa = null, lastStats = -1e12, band = null, ch = null, wd = null;
@@ -42,7 +46,14 @@ function xParse(txt) {
       roams.push({ t, from: x.from_bssid || (m && m[1]) || null, to: d.bssid, ms: x.roam_ms, reason: x.reason_text,
                    rssi: d.rssi });
     }
-    if (d.band) { band = d.band; ch = d.channel; wd = d.width_mhz; }
+    // channel / band / width of our own link: only from events about the AP we are on
+    // (roam_target and scan lines describe other APs). Many lines carry the channel but
+    // not the width, so the width is kept until the channel changes.
+    if (OWN_LINK.has(k)) {
+      if (d.channel != null && d.channel !== ch) { ch = d.channel; wd = null; }
+      if (d.band) band = d.band;
+      if (d.width_mhz) wd = d.width_mhz;
+    }
     // samples: "stats" events; plain "rssi" events too when a run has no stats nearby
     // (older runs and iOS versions log only those)
     if (k === "stats") lastStats = t;
@@ -55,7 +66,7 @@ function xParse(txt) {
       else if (lqa && t - lqa.t < 15) val = m.get(lqa.d, lqa.x);
       if (val != null && !isNaN(val)) v[mk] = val;
     }
-    rows.push({ t, ap: ap || "?", ssid: ssid || "", band: d.band || band || "?", ch: d.channel ?? ch, w: d.width_mhz ?? wd, v });
+    rows.push({ t, ap: ap || "?", ssid: ssid || "", band: d.band || band || "?", ch: d.channel ?? ch, w: d.width_mhz || wd, v });
   }
   return { rows, roams };
 }
@@ -131,8 +142,9 @@ function xChips() {
   const bands = [...new Set(X.rows.map(r => r.band))].filter(b => b !== "?").sort();
   $("x-bands").innerHTML = bands.map(b => `<span class="chip${X.f.bands.size && !X.f.bands.has(b) ? " off" : ""}" data-band="${esc(b)}"><i style="background:${BAND_COLOR[b] || "#888"}"></i>${esc(b)} GHz</span>`).join("") || "<small>-</small>";
   const aps = new Map();
-  X.rows.forEach(r => { if (!aps.has(r.ap)) aps.set(r.ap, r); });
-  $("x-aps").innerHTML = [...aps.values()].map(r => `<span class="chip${X.f.aps.size && !X.f.aps.has(r.ap) ? " off" : ""}" data-ap="${esc(r.ap)}" title="${esc(r.ap)}"><i style="background:${apColor(r.ap)}"></i>${esc(r.ssid)} ${esc(shortMac(r.ap))} <b>${esc(r.band)}G ch${r.ch ?? "?"}</b></span>`).join("") || "<small>-</small>";
+  // per AP the first sample that knows the width (the first few may not)
+  X.rows.forEach(r => { const a = aps.get(r.ap); if (!a || (!a.w && r.w)) aps.set(r.ap, r); });
+  $("x-aps").innerHTML = [...aps.values()].map(r => `<span class="chip${X.f.aps.size && !X.f.aps.has(r.ap) ? " off" : ""}" data-ap="${esc(r.ap)}" title="${esc(r.ap)}"><i style="background:${apColor(r.ap)}"></i>${esc(r.ssid)} ${esc(shortMac(r.ap))} <b>${esc(xBandTxt(r))}</b></span>`).join("") || "<small>-</small>";
   $("x-bands").querySelectorAll("[data-band]").forEach(el => el.onclick = () => { xToggle(X.f.bands, el.dataset.band); });
   $("x-aps").querySelectorAll("[data-ap]").forEach(el => el.onclick = () => { xToggle(X.f.aps, el.dataset.ap); });
   $("x-conds").innerHTML = X.f.conds.map(([k, op, n], i) =>
@@ -269,8 +281,9 @@ function xApTable(m) {
   const rm = xRoamsIn();
   const rows = [...by.entries()].map(([ap, rs]) => {
     const ms = rm.filter(r => r.to === ap).map(r => r.ms).filter(v => v != null);
+    const r0 = rs.find(r => r.w) || rs[0];
     return {
-      ap, ssid: rs[0].ssid, band: rs[0].band, ch: rs[0].ch, w: rs[0].w, n: rs.length,
+      ap, ssid: r0.ssid, band: r0.band, ch: r0.ch, w: r0.w, n: rs.length,
       share: 100 * rs.length / Math.max(1, m.length),
       rssi: xAvg(xVals(rs, "rssi")), rmin: xVals(rs, "rssi")[0], snr: xAvg(xVals(rs, "snr")),
       cca: xAvg(xVals(rs, "cca")), ccamax: xVals(rs, "cca").at(-1), retry: xAvg(xVals(rs, "tx_retry")),
@@ -285,7 +298,7 @@ function xApTable(m) {
     ["p95", "p95 ms"], ["rin", "Roams in"], ["rout", "Roams out"], ["rms", "Roam ms"]];
   const n1 = (v) => v == null ? "-" : Math.round(v * 10) / 10;
   $("x-aptab").innerHTML = `<thead><tr>${cols.map(([k, l]) => `<th data-k="${k}"${k === key ? ` class="s${dir}"` : ""}>${l}</th>`).join("")}</tr></thead><tbody>`
-    + rows.map(r => `<tr data-ap="${esc(r.ap)}"><td><i style="background:${apColor(r.ap)}"></i>${esc(r.ssid)} <small>${esc(r.ap)}</small></td><td>${esc(r.band)}G ch${r.ch ?? "?"}${r.w ? "/" + r.w : ""}</td>`
+    + rows.map(r => `<tr data-ap="${esc(r.ap)}"><td><i style="background:${apColor(r.ap)}"></i>${esc(r.ssid)} <small>${esc(r.ap)}</small></td><td>${esc(xBandTxt(r))}</td>`
       + `<td>${r.n}</td><td>${n1(r.share)}</td><td style="color:${rssiColor(r.rssi)}">${n1(r.rssi)}</td><td>${n1(r.rmin)}</td><td>${n1(r.snr)}</td><td>${n1(r.cca)}</td><td>${n1(r.ccamax)}</td>`
       + `<td>${n1(r.retry)}</td><td>${n1(r.bcn)}</td><td>${n1(r.tx)}</td><td>${n1(r.p95)}</td><td>${r.rin}</td><td>${r.rout}</td><td>${r.rms == null ? "-" : Math.round(r.rms)}</td></tr>`).join("")
     + "</tbody>";
@@ -308,8 +321,8 @@ function xRoamTable() {
 // ---------- CSV of what is selected ----------
 function xCsv() {
   const keys = Object.keys(METRICS);
-  const head = ["time", "bssid", "ssid", "band", "channel", ...keys];
-  const lines = [head.join(",")].concat(X.matched.map(r => [new Date(r.t * 1000).toISOString(), r.ap, `"${(r.ssid || "").replace(/"/g, '""')}"`, r.band, r.ch ?? "",
+  const head = ["time", "bssid", "ssid", "band", "channel", "width_mhz", ...keys];
+  const lines = [head.join(",")].concat(X.matched.map(r => [new Date(r.t * 1000).toISOString(), r.ap, `"${(r.ssid || "").replace(/"/g, '""')}"`, r.band, r.ch ?? "", r.w ?? "",
     ...keys.map(k => r.v[k] ?? "")].join(",")));
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));

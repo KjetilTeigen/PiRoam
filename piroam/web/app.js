@@ -684,7 +684,7 @@ function drawTlSummary() {
   const rt = TL.marks.filter(m => m.type === "roam" && m.env.data.extra?.roam_ms != null).map(m => m.env.data.extra.roam_ms);
   el.innerHTML = [...by.values()].sort((a, b) => b.time - a.time).map(s => {
     const g = s.sg;
-    return `<span class="ap"><i style="background:${apColor(g.bssid)}"></i><b>${esc(g.ssid || "?")}</b> ${esc(g.bssid)} ${g.band ? g.band + "G" : ""} ch${g.channel ?? "?"}`
+    return `<span class="ap"><i style="background:${apColor(g.bssid)}"></i><b>${esc(g.ssid || "?")}</b> ${esc(g.bssid)} ${g.band ? g.band + "G" : ""} ch${g.channel ?? "?"}${g.width ? "/" + g.width : ""}`
       + ` <b>${dur(s.time)}</b> (${Math.round(100 * s.time / total)}%), ${s.visits} visit${s.visits > 1 ? "s" : ""}${s.n ? `, avg ${Math.round(s.sum / s.n)} dBm` : ""}</span>`;
   }).join("") + (roamsN ? `<span class="ap">${roamsN} roam${roamsN > 1 ? "s" : ""}${rt.length ? `, roam time avg ${Math.round(rt.reduce((a, b) => a + b, 0) / rt.length)} ms, max ${Math.max(...rt)} ms` : ""}</span>` : "");
 }
@@ -759,12 +759,22 @@ function addEvent(env) {
 }
 
 // ---------- event handling ----------
-let curBand = "";
+let curBand = "", curWidth = null, curChan = null;
+// "5G ch36/80" for the Band tile. Not every line carries the width, so the last one
+// seen is kept until the channel changes (instead of showing "/undefined").
+// Fed from every line about our own link (assoc / bss / roam_done carry it too),
+// never from roam candidates or scan results, which describe other APs.
+function linkTrack(d) {
+  if (d.channel != null && d.channel !== curChan) { curChan = d.channel; curWidth = null; }
+  if (d.width_mhz) curWidth = d.width_mhz;
+}
+const bandTxt = (d) => `${d.band ?? "?"}G ch${d.channel ?? curChan ?? "?"}${curWidth ? "/" + curWidth : ""}`;
 function onWifi(env) {
   tlFeed(env);
   ingestMetrics(env);
   if (env.kind === "stats" || env.kind === "lqa") redrawCharts();
   const d = env.data, x = d.extra || {}, k = env.kind;
+  if (["stats", "rssi", "bss", "assoc", "roam_done"].includes(k)) linkTrack(d);
   // link-quality samples (not neighbour / candidate RSSI)
   if (k === "stats") {
     set("t-rssi", d.rssi); set("t-chains", x.chains ? chainsTxt(x) : "dBm");
@@ -774,11 +784,11 @@ function onWifi(env) {
     set("t-rate", `${Math.round(d.tx_mbps ?? 0)} / ${Math.round(d.rx_mbps ?? 0)}`);
     set("t-motion", x.motion || "");
     if (d.ssid) set("t-ssid", d.ssid);
-    curBand = `${d.band}G ch${d.channel}/${d.width_mhz}`; set("t-wband", curBand);
+    curBand = bandTxt(d); set("t-wband", curBand);
   } else if (k === "rssi") {
     set("t-rssi", d.rssi); if (x.chains) set("t-chains", chainsTxt(x));
     if (d.snr != null) set("t-snr", d.snr);
-    if (d.band) { curBand = `${d.band}G ch${d.channel}/${d.width_mhz}`; set("t-wband", curBand); }
+    if (d.band) { curBand = bandTxt(d); set("t-wband", curBand); }
   } else if (k === "lqa") {
     if (x.p95_lat != null) set("t-lat", x.p95_lat); set("t-lqa", x.lqa != null ? `p50 ${x.p50_lat ?? "-"} ms, link score ${x.lqa}/5` : "");
   } else if (k === "roam_eval") {
@@ -813,7 +823,7 @@ function handle(env, fromReplay) {
 
 function resetView() {
   roams = 0; lastTs = 0; ZOOM = null; ZSTACK.length = 0; syncZoomBar(); Object.values(S).forEach(a => a.length = 0);
-  TL.segs = []; TL.cur = null; TL.marks = []; TL.colors.clear();
+  TL.segs = []; TL.cur = null; TL.marks = []; TL.colors.clear(); curChan = curWidth = null;
   $("events").innerHTML = ""; set("t-roams", 0); set("t-lastroam", "");
   redrawCharts();
 }

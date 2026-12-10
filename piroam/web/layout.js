@@ -2,8 +2,9 @@
 // PiRoam, Copyright (C) 2026 Kjetil Teigen Hansen (TeigenRF) and PiRoam contributors. See LICENSE.
 // Live view layout: tiles, every chart, the roam timeline and the event log are
 // panels on a 24 column grid. Edit layout lets you drag a panel by its top bar
-// and resize it from its corner; the others make room. Classic and Wide are
-// ready layouts; your own is saved in this browser. Phones keep one column.
+// and resize it from its corner; the others make room. Classic, Wide and Full
+// are ready layouts (Full is Wide with six set charts); your own is saved too.
+// Phones keep one column.
 const Layout = (() => {
   const COLS = 24, ROW = 24, GAP = 8;          // a row unit is 24 px, 8 px apart
   const KEY = "pr.layout.v1";
@@ -18,7 +19,7 @@ const Layout = (() => {
   const chartIds = () => CHARTS.map(c => c.id);
   function preset(name) {
     const items = {}, ids = chartIds();
-    if (name === "wide") {
+    if (name === "wide" || name === "full") {
       // tiles left, log in the middle, charts right (two per row), timeline across the bottom
       const rows = Math.max(1, Math.ceil(ids.length / 2)), h = Math.max(26, rows * 8);
       items.tiles = { x: 0, y: 0, w: 4, h };
@@ -100,7 +101,7 @@ const Layout = (() => {
     if (!L) L = preset("classic");
     const ids = new Set(["tiles", "timeline", "log", ...chartIds()]);
     for (const id of Object.keys(L.items)) if (!ids.has(id)) delete L.items[id];
-    const fresh = preset(L.preset === "wide" ? "wide" : "classic").items;
+    const fresh = preset(geometry()).items;
     for (const id of ids) if (!L.items[id]) {
       const bottom = Math.max(0, ...Object.values(L.items).map(p => p.y + p.h));
       L.items[id] = { ...fresh[id], x: 0, y: bottom };
@@ -108,6 +109,9 @@ const Layout = (() => {
     settle(L.items);
     return L.items;
   }
+
+  // the ready layout a saved one was made from (My layout places new panels like Classic)
+  const geometry = () => L && ["wide", "full"].includes(L.preset) ? L.preset : "classic";
 
   // ---------- put the panels where the layout says ----------
   function apply(animate) {
@@ -229,6 +233,12 @@ const Layout = (() => {
   // ---------- controls ----------
   $("layout-pick").onchange = (e) => {
     if (e.target.value === "custom") return;
+    if (e.target.value === "full") {
+      // Full brings its own six charts: make them first, then place them
+      setCharts(FULL_CHARTS);
+      L = preset("full"); save(); buildCharts();
+      return;
+    }
     L = preset(e.target.value); save(); apply(true);
   };
   $("btn-editlayout").onclick = () => setEditing(!editing);
@@ -246,7 +256,8 @@ const Layout = (() => {
     afterBuild() { if (L || wideScreen.matches) { apply(false); if (L) save(); } },
     // the saved layout changed outside (the server's setup, an imported file); the next apply uses it
     reload() { L = load(); },
-    reset() { L = preset(L && L.preset === "wide" ? "wide" : "classic"); save(); apply(true); },
+    reset() { L = preset(geometry()); save(); apply(true); },
+    name: () => (L ? L.preset : "classic"),
     apply,
   };
 })();

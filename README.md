@@ -214,9 +214,12 @@ Something wrong? `sudo sh deploy/wlanpi/doctor.sh` checks every part, and
 
 **Live** has tiles with the current values, a row of charts and the roam timeline.
 
-- **Layout:** pick **Classic** (tiles on top, charts, timeline, log) or **Wide**
+- **Layout:** pick **Classic** (tiles on top, charts, timeline, log), **Wide**
   for a big screen (tiles left, the event log in the middle, charts right, the
-  timeline across the bottom).
+  timeline across the bottom) or **Full**: Wide with six ready charts (RSSI and
+  SNR, RSSI per antenna, PHY rates with CCA, CCA with beacon loss and Tx retry,
+  CCA self, other and interference, and latency with link score). **Reset
+  charts** goes back to the charts of the layout in use.
   - **Edit layout** lets you drag any panel by its top bar and resize it from
     its corner. The other panels make room. **Done** keeps it as **My layout**.
   - **Saved on the Pi:** your charts and layout are kept in `runs/setup.json`

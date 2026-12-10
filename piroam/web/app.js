@@ -249,6 +249,12 @@ const DEFAULT_CHARTS = [
   { series: ["cca", "bcn", "tx_retry"], hidden: [] },
   { series: ["tx", "rx", "cca"], hidden: [] },
 ];
+// the charts of the Full layout: Wide, with six charts two per row
+const FULL_CHARTS = [
+  { series: ["rssi", "snr"] }, { series: ["chain0", "chain1"] },
+  { series: ["tx", "rx", "cca"] }, { series: ["cca", "bcn", "tx_retry"] },
+  { series: ["cca_self", "cca_intf", "cca_other"] }, { series: ["p50", "p95", "lqa"] },
+];
 const CHART_KEY = "rl.charts.v1";
 // each chart keeps an id, so the layout remembers where it goes
 const newId = () => "c" + Math.random().toString(36).slice(2, 8);
@@ -302,7 +308,10 @@ function buildCharts() {
   drawChartsNow();
 }
 function addChart() { CHARTS.push({ id: newId(), series: [], hidden: [] }); chartsChanged(); }
-function resetCharts() { CHARTS = DEFAULT_CHARTS.map(c => ({ id: newId(), series: [...c.series], hidden: [] })); chartsChanged(); }
+// a fresh set of charts (new ids), saved; the caller builds them
+function setCharts(set) { CHARTS = set.map(c => ({ id: newId(), series: [...c.series], hidden: [] })); saveCharts(); }
+// back to the charts of the layout in use: the Full layout has its own six
+function resetCharts() { setCharts(Layout.name() === "full" ? FULL_CHARTS : DEFAULT_CHARTS); buildCharts(); }
 
 // tiles: click to show / hide that metric; if no chart has it, add it where its unit fits
 function toggleMetric(k) {

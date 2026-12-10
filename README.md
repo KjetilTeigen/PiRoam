@@ -26,7 +26,7 @@ code is in this repository. PiRoam is free software under the
 > the WLAN Pi project or by Apple. "WLAN Pi" and "iPhone" are used here only to
 > say what PiRoam runs on and works with.
 
-## Try it on a MacBook, right now
+## MacBook
 
 No installer, no app, no account. On a Mac with an iPhone and a cable:
 
@@ -54,65 +54,56 @@ plays a finished 18 minute demo walk.
   If port 8080 is taken, `run.sh` picks the next free one.
 - **No git?** Download the ZIP from the green **Code** button on GitHub, unzip
   it and run `sh run.sh` in that folder.
-- **Linux PC (Ubuntu):** the same `./run.sh`. Tested on a ThinkPad with Ubuntu
-  24.04.5 LTS.
-  - If it asks for packages, install them: `sudo apt install python3-venv usbmuxd`.
-  - Unlock the phone, plug it in and tap **Trust**. Then unplug it and plug it
-    back in once, so Linux picks up the trust.
-    Phone and camera icons that come and go on the Ubuntu desktop around
-    that moment are the desktop trying to open the phone's photos; PiRoam does
-    not need them. If they keep coming back, you can stop the desktop from
-    opening phones and cameras (this also turns off photo import until you
-    undo it; not tested yet):
+- **The dashboard on the iPhone itself:** open `http://<the Mac's IP>:8080`
+  in Safari on the phone, on the same network as the Mac. Users report that
+  this works on the same iPhone PiRoam is reading. macOS may ask to allow
+  incoming connections for Python the first time.
 
-    ```bash
-    systemctl --user mask gvfs-gphoto2-volume-monitor gvfs-afc-volume-monitor
-    ```
+## Windows PC
 
-    Log out and in again. Undo with `systemctl --user unmask` and the same two names.
-  - If the phone charges but PiRoam says "no iPhone on USB", try another
-    cable. A USB-C to USB-A cable worked where a USB-C to USB-C cable did not.
-    `lsusb | grep -i apple` should list the iPhone.
-  - Ubuntu 24.04 or newer (x86_64) uses idevice; older versions use
-    pymobiledevice3, which takes a minute longer to install the first time.
-- **Windows PC:** works too (Windows 10 or 11), tested with Python 3.14. It needs
-  Python 3, Git and Apple's iPhone driver (the **Apple Devices** app from the
-  Microsoft Store, or iTunes). In PowerShell:
+Windows 10 or 11, tested with Python 3.14. It needs Python 3, Git and Apple's
+iPhone driver (the **Apple Devices** app from the Microsoft Store, or iTunes).
+In PowerShell:
 
-  ```powershell
-  git clone https://github.com/KjetilTeigen/PiRoam.git
-  cd PiRoam
-  py -m venv .venv
-  .\.venv\Scripts\Activate.ps1
-  python -m pip install --upgrade pip
-  pip install -e ".[all]"
-  piroam --wifi ios
+```powershell
+git clone https://github.com/KjetilTeigen/PiRoam.git
+cd PiRoam
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[all]"
+piroam --wifi ios
+```
+
+Plug in the iPhone, unlock it and tap **Trust**, then open
+<http://127.0.0.1:8080>. Stop with Ctrl+C. Next time: `cd PiRoam`,
+`.\.venv\Scripts\Activate.ps1`, `piroam --wifi ios`. On Windows PiRoam reads
+the phone with pymobiledevice3, and if PowerShell refuses to run
+`Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
+
+## Linux PC (Ubuntu)
+
+The same `./run.sh` as on a Mac. Tested on a ThinkPad with Ubuntu 24.04.5 LTS.
+
+- If it asks for packages, install them: `sudo apt install python3-venv usbmuxd`.
+- Unlock the phone, plug it in and tap **Trust**. Then unplug it and plug it
+  back in once, so Linux picks up the trust.
+  Phone and camera icons that come and go on the Ubuntu desktop around
+  that moment are the desktop trying to open the phone's photos; PiRoam does
+  not need them. If they keep coming back, you can stop the desktop from
+  opening phones and cameras (this also turns off photo import until you
+  undo it; not tested yet):
+
+  ```bash
+  systemctl --user mask gvfs-gphoto2-volume-monitor gvfs-afc-volume-monitor
   ```
 
-  Plug in the iPhone, unlock it and tap **Trust**, then open
-  <http://127.0.0.1:8080>. Stop with Ctrl+C. Next time: `cd PiRoam`,
-  `.\.venv\Scripts\Activate.ps1`, `piroam --wifi ios`. On Windows PiRoam reads
-  the phone with pymobiledevice3, and if PowerShell refuses to run
-  `Activate.ps1`, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
-
-Other options: `--raw` also saves the whole device log next to the run.
-`--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam
-from setting the clock from the iPhone (see [Clock](#clock)).
-`--phone-tool idevice` or `--phone-tool pymobiledevice3` picks the reader
-(default: idevice when it is installed). `run.sh` downloads idevice's tools into
-`.venv/bin`, checked against their SHA-256, and installs pymobiledevice3 only
-when there is no idevice build for the computer. On the WLAN Pi (arm64)
-PiRoam builds idevice itself ([workflow](.github/workflows/idevice-arm64.yml));
-until that build is published the Pi uses pymobiledevice3.
-
-Prefer to set it up yourself:
-
-```bash
-python3 -m venv .venv && .venv/bin/pip install -e .
-sh deploy/get-idevice.sh .venv/bin  # the reader (or: .venv/bin/pip install -e ".[ios]")
-.venv/bin/piroam --wifi ios          # the plugged-in iPhone
-.venv/bin/piroam --demo              # made-up data, no phone needed
-```
+  Log out and in again. Undo with `systemctl --user unmask` and the same two names.
+- If the phone charges but PiRoam says "no iPhone on USB", try another
+  cable. A USB-C to USB-A cable worked where a USB-C to USB-C cable did not.
+  `lsusb | grep -i apple` should list the iPhone.
+- Ubuntu 24.04 or newer (x86_64) uses idevice; older versions use
+  pymobiledevice3, which takes a minute longer to install the first time.
 
 ## Recommended setup on a WLAN Pi
 
@@ -325,6 +316,27 @@ How it is set:
 - **The current recording:** the run is moved to the right time and renamed to
   its real start time.
 - **A Pi with internet (NTP):** PiRoam leaves its clock alone.
+
+## Options
+
+`--raw` also saves the whole device log next to the run.
+`--l4 <url>` adds a repeating download test. `--no-phone-clock` stops PiRoam
+from setting the clock from the iPhone (see [Clock](#clock)).
+`--phone-tool idevice` or `--phone-tool pymobiledevice3` picks the reader
+(default: idevice when it is installed). `run.sh` downloads idevice's tools into
+`.venv/bin`, checked against their SHA-256, and installs pymobiledevice3 only
+when there is no idevice build for the computer. On the WLAN Pi (arm64)
+PiRoam builds idevice itself ([workflow](.github/workflows/idevice-arm64.yml));
+until that build is published the Pi uses pymobiledevice3.
+
+Prefer to set it up yourself:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e .
+sh deploy/get-idevice.sh .venv/bin  # the reader (or: .venv/bin/pip install -e ".[ios]")
+.venv/bin/piroam --wifi ios          # the plugged-in iPhone
+.venv/bin/piroam --demo              # made-up data, no phone needed
+```
 
 ## Development
 
